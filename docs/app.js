@@ -1691,8 +1691,19 @@ function useDashboardData(session, loader) {
       async (e, t) => {
         try {
           return (await e(), await c(), t && l(t), true);
-        } catch (e) {
-          return (l(e.message, "err"), false);
+        } catch (err) {
+          // NEW: "JWT expired" means the login token ran out.
+          // Ask Supabase for a fresh token, then try the same action once more.
+          if (/JWT expired/i.test(err.message)) {
+            let { error } = await window.__sb.auth.refreshSession();
+            if (error) return (l("Your login ran out. Please log in again.", "err"), false);
+            try {
+              return (await e(), await c(), t && l(t), true);
+            } catch (err2) {
+              return (l(err2.message, "err"), false);
+            }
+          }
+          return (l(err.message, "err"), false);
         }
       },
       [c, l],

@@ -9276,7 +9276,17 @@ function PlaceEditor({ place, onDone }) {
     [s, c] = (0, React.useState)(null),
     l = (e) => (t) =>
       o((n) => ({ ...n, [e]: t.target.type === "checkbox" ? t.target.checked : t.target.value })),
-    u = data.users.filter((e) => e.role === "provider");
+    u = data.users.filter((e) => e.role === "provider"),
+    // NEW: the admin can keep the district they chose when our border map disagrees
+    // (e.g. Ketane Falls shows as Mafeteng but is in Mohale's Hoek).
+    // The tick only counts for the exact pin and district it was ticked for.
+    [keepFor, setKeepFor] = (0, React.useState)(null),
+    pinKey = a.loc ? `${a.district}|${a.loc.lat}|${a.loc.lng}` : null,
+    keepDistrict = keepFor !== null && keepFor === pinKey,
+    districtMismatch =
+      a.district && a.loc && Number.isFinite(a.loc.lat) && Number.isFinite(a.loc.lng) && isInLesotho(a.loc.lat, a.loc.lng)
+        ? checkDistrict(a.district, a.loc.lat, a.loc.lng)
+        : null;
   return (0, JSX.jsxs)("form", {
     onSubmit: async (e) => {
       e.preventDefault();
@@ -9289,7 +9299,7 @@ function PlaceEditor({ place, onDone }) {
               ? !a.loc || !Number.isFinite(a.loc.lat) || !Number.isFinite(a.loc.lng)
                 ? (n = "Set the location on the map.")
                 : isInLesotho(a.loc.lat, a.loc.lng)
-                  ? (n = checkDistrict(a.district, a.loc.lat, a.loc.lng)) || // NEW: district must match the pin
+                  ? (n = keepDistrict ? null : checkDistrict(a.district, a.loc.lat, a.loc.lng)) || // district must match the pin, unless the admin ticked "keep"
                     (a.kind === "attraction" &&
                     !(Number(a.visitMin) >= 15 && Number(a.visitMin) <= 600) &&
                     (n = "Visit time must be between 15 and 600 minutes."))
@@ -9467,6 +9477,20 @@ function PlaceEditor({ place, onDone }) {
           }),
         ],
       }),
+      // NEW PART: tick box shown when the pin and the chosen district disagree.
+      districtMismatch &&
+        (0, JSX.jsxs)("label", {
+          className: "flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900",
+          children: [
+            (0, JSX.jsx)("input", {
+              type: "checkbox",
+              className: "mt-0.5 h-4 w-4 accent-[#0B7A3B]",
+              checked: keepDistrict,
+              onChange: (e) => setKeepFor(e.target.checked ? pinKey : null),
+            }),
+            `I know this place is in ${a.district} district. Keep ${a.district}.`,
+          ],
+        }),
       i &&
         (0, JSX.jsxs)("label", {
           className: "flex items-center gap-2 text-sm",

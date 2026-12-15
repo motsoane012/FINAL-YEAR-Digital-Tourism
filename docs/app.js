@@ -27,9 +27,9 @@
      [APP-28] admin pages     [APP-29] dashboards            [APP-30] start of the app
 
    HOW THE APP WORKS (in 3 steps)
-     1. The app opens and checks who is logged in ([APP-30]).
-     2. Not logged in: Welcome, Log in or Register screen ([APP-17]).
-     3. Logged in: the Traveller, Provider or Admin dashboard ([APP-29]).
+     1. The app checks for an existing session ([APP-30]).
+     2. Visitors without a session open directly into public Explore; log in/register remain optional.
+     3. Authenticated users see the Traveller, Provider or Admin dashboard ([APP-29]).
 
    TIPS
      * Errors show in a red message at the bottom of the screen, and in the
@@ -1794,6 +1794,82 @@ function TravellerStore({ session, children }) {
   return (0, JSX.jsx)(StoreContext.Provider, { value: storeValue, children });
 }
 
+// PART: public read-only store. Visitors can browse published places without an account.
+function GuestStore({ children }) {
+  let loaded = useDashboardData({ id: "guest", role: "guest" }, async () => {
+    let places;
+    if (LOCAL_MODE) {
+      places = readLocalDb().places.filter((place) => place.published);
+    } else {
+      places = unwrap(await window.__sb.from("places_view").select("*").eq("published", true)).map(placeFromRow);
+    }
+    return {
+      places, saved: [], trips: [], bookings: [], travelTimes: [],
+      profile: { id: "guest", email: "", firstName: "Visitor", lastName: "", vehicle: "4x4", role: "traveller" },
+    };
+  });
+  let { data, notify } = loaded;
+  let value = (0, React.useMemo)(() => {
+    let places = data?.places || [];
+    return {
+      ...loaded, session: { id: "guest", role: "guest", isGuest: true },
+      byId: Object.fromEntries(places.map((place) => [place.id, place])),
+      attractions: places.filter((place) => place.kind === "attraction"),
+      stays: places.filter((place) => place.kind === "stay"),
+      roadTimes: { ready: false, version: 0 },
+      actions: {
+        toggleSave: () => { notify("Log in or register to save places.", "err"); return Promise.resolve(false); },
+        saveTrip: () => { notify("Log in or register to create an itinerary.", "err"); return Promise.resolve(false); },
+        addToTrip: () => { notify("Log in or register to plan a trip.", "err"); return Promise.resolve(false); },
+        createBooking: () => { notify("Log in or register to request a stay.", "err"); return Promise.resolve(false); },
+        cancelBooking: () => Promise.resolve(false),
+        updateProfile: () => Promise.resolve(false),
+        changePassword: () => Promise.resolve(false),
+        recordView: () => {},
+      },
+    };
+  }, [loaded, data, notify]);
+  return (0, JSX.jsx)(StoreContext.Provider, { value, children });
+}
+
+// Public landing view: Explore is the first screen; account access remains optional.
+function GuestDashboard({ onLogin, onRegister }) {
+  let store = useStore(),
+    nav = [
+      ["overview", "Overview", "home"],
+      ["explore", "Explore", "explore"],
+      ["map", "Map", "map"],
+      ["trips", "Itinerary builder", "trips", 0, "Itinerary"],
+      ["bookings", "Stay requests", "bookings", 0, "Requests"],
+      ["profile", "Profile", "profile"],
+    ],
+    pages = {
+      overview: TravellerOverview,
+      explore: ExplorePage,
+      map: MapPage,
+      trips: TripsPage,
+      bookings: StayRequestsPage,
+      profile: ProfilePage,
+    };
+  return (0, JSX.jsx)(DashboardShell, {
+    nav,
+    pages,
+    store,
+    role: "traveller",
+    onLogout: onLogin,
+    guest: true,
+    onLogin,
+    onRegister,
+  });
+}
+
+// Public visitors start on the Traveller Overview dashboard without signing in.
+function GuestBrowse({ onLogin, onRegister }) {
+  return (0, JSX.jsx)(GuestStore, {
+    children: (0, JSX.jsx)(GuestDashboard, { onLogin, onRegister }),
+  });
+}
+
 // PART: gives all provider screens their data and actions
 // (answer request, edit listing, ...).
 function ProviderStore({ session, children }) {
@@ -2497,7 +2573,7 @@ function pageFromHash(pages, fallback) {
 
 // PART: the dashboard layout for everyone: side menu, phone menu at the bottom,
 // loading screen and messages.
-function DashboardShell({ nav, pages, store, role, onLogout, mobileNav }) {
+function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, guest = false, onLogin, onRegister }) {
   let { data, error, toast, reload } = store,
     firstPage = nav[0][0],
     [page, setPage] = (0, React.useState)(() => pageFromHash(pages, firstPage)),
@@ -2626,8 +2702,8 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav }) {
               (0, JSX.jsx)("button", {
                 type: "button",
                 onClick: onLogout,
-                "aria-label": "Log out",
-                title: "Log out",
+                "aria-label": guest ? "Log in" : "Log out",
+                title: guest ? "Log in / create account" : "Log out",
                 className:
                   "flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100",
                 children: (0, JSX.jsx)(Icon, { name: "logout", size: 18 }),
@@ -2660,7 +2736,7 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav }) {
               (0, JSX.jsx)("button", {
                 type: "button",
                 onClick: onLogout,
-                "aria-label": "Log out",
+                "aria-label": guest ? "Log in" : "Log out",
                 className:
                   "flex h-10 w-10 items-center justify-center rounded-xl text-navy hover:bg-soft",
                 children: (0, JSX.jsx)(Icon, { name: "logout", size: 20 }),
@@ -2672,6 +2748,33 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav }) {
       (0, JSX.jsxs)("main", {
         className: "min-w-0 flex-1 px-4 pb-28 pt-5 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8",
         children: [
+          guest &&
+            (0, JSX.jsxs)("div", {
+              className: "mx-auto mb-6 flex max-w-6xl flex-wrap items-center justify-between gap-3",
+              children: [
+                (0, JSX.jsxs)("div", {
+                  className: "min-w-0",
+                  
+                }),
+                (0, JSX.jsxs)("div", {
+                  className: "flex shrink-0 items-center gap-2",
+                  children: [
+                    (0, JSX.jsx)("button", {
+                      type: "button",
+                      onClick: onLogin,
+                      className: "h-10 rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-navy transition hover:bg-gray-50",
+                      children: "Log in",
+                    }),
+                    (0, JSX.jsx)("button", {
+                      type: "button",
+                      onClick: onRegister,
+                      className: "h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-white transition hover:bg-brand-dark",
+                      children: "Sign up",
+                    }),
+                  ],
+                }),
+              ],
+            }),
           profile.mustChangePassword &&
             page !== "profile" &&
             (0, JSX.jsxs)("div", {
@@ -10045,8 +10148,8 @@ function TravellerDashboard({ onLogout }) {
     return () => clearTimeout(e);
   }, []);
   let n = [
-    ["overview", "Overview", "home"],
     ["explore", "Explore", "explore"],
+    ["overview", "Overview", "home"],
     ["map", "Map", "map"],
     ["trips", "Itinerary builder", "trips", 0, "Itinerary"],
     [
@@ -10139,59 +10242,32 @@ function AdminDashboard({ onLogout }) {
    ============================================================================================ */
 
 // PART: the main app. Checks who is logged in and shows the right dashboard,
-// or the Welcome / Log in / Register screens.
+// or the public Traveller dashboard with optional account access.
 function App() {
   let [session, setSession] = (0, React.useState)(undefined),
     [view, setView] = (0, React.useState)("home");
   (0, React.useEffect)(() => {
     getCurrentSession()
-      .then(setSession)
-      .catch(() => setSession(null));
+      .then((current) => setSession(current || { id: "guest", role: "guest", isGuest: true }))
+      .catch(() => setSession({ id: "guest", role: "guest", isGuest: true }));
   }, []);
   let handleLogout = async () => {
     await logOut();
-    try {
-      window.history.replaceState(null, "", window.location.pathname);
-    } catch {}
+    try { window.history.replaceState(null, "", window.location.pathname); } catch {}
     setView("home");
-    setSession(null);
+    setSession({ id: "guest", role: "guest", isGuest: true });
   };
-  return session === undefined
-    ? null
-    : session
-      ? session.role === "admin"
-        ? (0, JSX.jsx)(
-            AdminStore,
-            { session, children: (0, JSX.jsx)(AdminDashboard, { onLogout: handleLogout }) },
-            session.id,
-          )
-        : session.role === "provider"
-          ? (0, JSX.jsx)(
-              ProviderStore,
-              { session, children: (0, JSX.jsx)(ProviderDashboard, { onLogout: handleLogout }) },
-              session.id,
-            )
-          : (0, JSX.jsx)(
-              TravellerStore,
-              { session, children: (0, JSX.jsx)(TravellerDashboard, { onLogout: handleLogout }) },
-              session.id,
-            )
-      : view === "register"
-        ? (0, JSX.jsx)(RegisterPage, {
-            onLogin: setSession,
-            onBack: () => setView("home"),
-            onGoLogin: () => setView("login"),
-          })
-        : view === "login"
-          ? (0, JSX.jsx)(LoginPage, {
-              onLogin: setSession,
-              onBack: () => setView("home"),
-              onRegister: () => setView("register"),
-            })
-          : (0, JSX.jsx)(WelcomePage, {
-              onLogin: () => setView("login"),
-              onRegister: () => setView("register"),
-            });
+  if (session === undefined) return (0, JSX.jsx)("div", { className: "flex min-h-screen items-center justify-center text-muted", children: "Loading…" });
+  if (session.isGuest) {
+    if (view === "login") return (0, JSX.jsx)(LoginPage, { onLogin: setSession, onBack: () => setView("home"), onRegister: () => setView("register") });
+    if (view === "register") return (0, JSX.jsx)(RegisterPage, { onLogin: setSession, onBack: () => setView("home"), onGoLogin: () => setView("login") });
+    return (0, JSX.jsx)(GuestBrowse, { onLogin: () => setView("login"), onRegister: () => setView("register") });
+  }
+  return session.role === "admin"
+    ? (0, JSX.jsx)(AdminStore, { session, children: (0, JSX.jsx)(AdminDashboard, { onLogout: handleLogout }) }, session.id)
+    : session.role === "provider"
+      ? (0, JSX.jsx)(ProviderStore, { session, children: (0, JSX.jsx)(ProviderDashboard, { onLogout: handleLogout }) }, session.id)
+      : (0, JSX.jsx)(TravellerStore, { session, children: (0, JSX.jsx)(TravellerDashboard, { onLogout: handleLogout }) }, session.id);
 }
 
 // START: puts the app on the page (inside the "root" box in index.html).

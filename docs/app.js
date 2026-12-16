@@ -28,7 +28,8 @@
 
    HOW THE APP WORKS (in 3 steps)
      1. The app checks for an existing session ([APP-30]).
-     2. Visitors without a session open directly into public Explore; log in/register remain optional.
+     2. Visitors without a session can look at the places. Details, itineraries and stay requests
+       send them to the Log in page.
      3. Authenticated users see the Traveller, Provider or Admin dashboard ([APP-29]).
 
    TIPS
@@ -1794,41 +1795,51 @@ function TravellerStore({ session, children }) {
   return (0, JSX.jsx)(StoreContext.Provider, { value: storeValue, children });
 }
 
-// PART: public read-only store. Visitors can browse published places without an account.
-function GuestStore({ children }) {
-  let loaded = useDashboardData({ id: "guest", role: "guest" }, async () => {
-    let places;
-    if (LOCAL_MODE) {
-      places = readLocalDb().places.filter((place) => place.published);
-    } else {
-      places = unwrap(await window.__sb.from("places_view").select("*").eq("published", true)).map(placeFromRow);
-    }
-    return {
-      places, saved: [], trips: [], bookings: [], travelTimes: [],
-      profile: { id: "guest", email: "", firstName: "Visitor", lastName: "", vehicle: "4x4", role: "traveller" },
-    };
-  });
-  let { data, notify } = loaded;
+// DATA: the "session" of a visitor who is not logged in.
+var GUEST_SESSION = { id: "guest", role: "guest", isGuest: true };
+
+// FUNCTION: loads the published places for visitors.
+// (Kept outside GuestStore so the places load once, not again and again.)
+async function loadGuestData() {
+  let places;
+  if (LOCAL_MODE) {
+    places = readLocalDb().places.filter((place) => place.published);
+  } else {
+    places = unwrap(await window.__sb.from("places_view").select("*").eq("published", true)).map(placeFromRow);
+  }
+  return {
+    places, saved: [], trips: [], bookings: [], travelTimes: [],
+    profile: { id: "guest", email: "", firstName: "Visitor", lastName: "", vehicle: "4x4", role: "traveller" },
+  };
+}
+
+// PART: public read-only store. Visitors can look at the published places,
+// but place details, itineraries, stay requests and saving send them to the Log in page.
+// askLogin only exists for visitors, so screens use it to check "is this a visitor?".
+function GuestStore({ onLogin, children }) {
+  let loaded = useDashboardData(GUEST_SESSION, loadGuestData);
+  let { data } = loaded;
   let value = (0, React.useMemo)(() => {
     let places = data?.places || [];
+    let askLogin = (message) => { onLogin(message); return Promise.resolve(false); };
     return {
-      ...loaded, session: { id: "guest", role: "guest", isGuest: true },
+      ...loaded, session: GUEST_SESSION, askLogin,
       byId: Object.fromEntries(places.map((place) => [place.id, place])),
       attractions: places.filter((place) => place.kind === "attraction"),
       stays: places.filter((place) => place.kind === "stay"),
       roadTimes: { ready: false, version: 0 },
       actions: {
-        toggleSave: () => { notify("Log in or register to save places.", "err"); return Promise.resolve(false); },
-        saveTrip: () => { notify("Log in or register to create an itinerary.", "err"); return Promise.resolve(false); },
-        addToTrip: () => { notify("Log in or register to plan a trip.", "err"); return Promise.resolve(false); },
-        createBooking: () => { notify("Log in or register to request a stay.", "err"); return Promise.resolve(false); },
+        toggleSave: () => askLogin("Log in or register to save places."),
+        saveTrip: () => askLogin("Log in or register to create an itinerary."),
+        addToTrip: () => askLogin("Log in or register to plan a trip."),
+        createBooking: () => askLogin("Log in or register to request a stay."),
         cancelBooking: () => Promise.resolve(false),
         updateProfile: () => Promise.resolve(false),
         changePassword: () => Promise.resolve(false),
         recordView: () => {},
       },
     };
-  }, [loaded, data, notify]);
+  }, [loaded, data, onLogin]);
   return (0, JSX.jsx)(StoreContext.Provider, { value, children });
 }
 
@@ -1841,7 +1852,6 @@ function GuestDashboard({ onLogin, onRegister }) {
       ["map", "Map", "map"],
       ["trips", "Itinerary builder", "trips", 0, "Itinerary"],
       ["bookings", "Stay requests", "bookings", 0, "Requests"],
-      ["profile", "Profile", "profile"],
     ],
     pages = {
       overview: TravellerOverview,
@@ -1849,14 +1859,12 @@ function GuestDashboard({ onLogin, onRegister }) {
       map: MapPage,
       trips: TripsPage,
       bookings: StayRequestsPage,
-      profile: ProfilePage,
     };
   return (0, JSX.jsx)(DashboardShell, {
     nav,
     pages,
     store,
     role: "traveller",
-    onLogout: onLogin,
     guest: true,
     onLogin,
     onRegister,
@@ -1866,7 +1874,8 @@ function GuestDashboard({ onLogin, onRegister }) {
 // Public visitors start on the Traveller Overview dashboard without signing in.
 function GuestBrowse({ onLogin, onRegister }) {
   return (0, JSX.jsx)(GuestStore, {
-    children: (0, JSX.jsx)(GuestDashboard, { onLogin, onRegister }),
+    onLogin,
+    children: (0, JSX.jsx)(GuestDashboard, { onLogin: () => onLogin(), onRegister }),
   });
 }
 
@@ -2614,8 +2623,8 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, guest = 
             (0, JSX.jsx)("button", {
               type: "button",
               className: "rounded-xl border border-gray-300 px-4 py-2 font-semibold text-navy",
-              onClick: onLogout,
-              children: "Log out",
+              onClick: guest ? onLogin : onLogout,
+              children: guest ? "Log in" : "Log out",
             }),
           ],
         }),
@@ -2675,7 +2684,8 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, guest = 
               ),
             ),
           }),
-          (0, JSX.jsxs)("div", {
+          // Name, role and log out box (only for people who are logged in).
+          !guest && (0, JSX.jsxs)("div", {
             className: "mt-auto flex items-center gap-3 rounded-xl border border-line p-3",
             children: [
               (0, JSX.jsx)("button", {
@@ -2702,8 +2712,8 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, guest = 
               (0, JSX.jsx)("button", {
                 type: "button",
                 onClick: onLogout,
-                "aria-label": guest ? "Log in" : "Log out",
-                title: guest ? "Log in / create account" : "Log out",
+                "aria-label": "Log out",
+                title: "Log out",
                 className:
                   "flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100",
                 children: (0, JSX.jsx)(Icon, { name: "logout", size: 18 }),
@@ -2722,7 +2732,7 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, guest = 
             "aria-label": "Go to dashboard home",
             children: (0, JSX.jsx)(Logo, {}),
           }),
-          (0, JSX.jsxs)("div", {
+          !guest && (0, JSX.jsxs)("div", {
             className: "flex items-center gap-1",
             children: [
               (0, JSX.jsx)("button", {
@@ -2736,7 +2746,7 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, guest = 
               (0, JSX.jsx)("button", {
                 type: "button",
                 onClick: onLogout,
-                "aria-label": guest ? "Log in" : "Log out",
+                "aria-label": "Log out",
                 className:
                   "flex h-10 w-10 items-center justify-center rounded-xl text-navy hover:bg-soft",
                 children: (0, JSX.jsx)(Icon, { name: "logout", size: 20 }),
@@ -3203,7 +3213,7 @@ function AuthLayout({ title, text, children, onBack }) {
 }
 
 // PAGE: Log in screen (email + password).
-function LoginPage({ onLogin, onRegister, onBack }) {
+function LoginPage({ onLogin, onRegister, onBack, notice }) {
   let [r, i] = (0, React.useState)(""),
     [a, o] = (0, React.useState)(""),
     [s, c] = (0, React.useState)(false),
@@ -3250,6 +3260,14 @@ function LoginPage({ onLogin, onRegister, onBack }) {
             }),
           ],
         }),
+        // Why the visitor was sent here, e.g. "Log in or register to create an itinerary."
+        notice &&
+          !l &&
+          (0, JSX.jsx)("p", {
+            role: "status",
+            className: "rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900",
+            children: notice,
+          }),
         l &&
           (0, JSX.jsx)("p", {
             role: "alert",
@@ -4935,13 +4953,16 @@ function PlaceDetails({ place, onSelect }) {
 
 // PAGE: Explore (search and filter attractions and places to stay).
 function ExplorePage({ params = {} }) {
-  let { data, byId, attractions, stays } = useStore(),
+  let { data, byId, attractions, stays, askLogin } = useStore(),
     [a, o] = (0, React.useState)("attraction"),
     [s, c] = (0, React.useState)(""),
     [l, u] = (0, React.useState)(""),
     [d, f] = (0, React.useState)(""),
     [p, m] = (0, React.useState)(!!params.saved),
     [h, g] = (0, React.useState)(null),
+    // Opens the place details. Visitors go to the Log in page instead.
+    openPlace = (id, message = "Log in or register to see the details of this place.") =>
+      askLogin ? askLogin(message) : g(id),
     v = (0, React.useMemo)(() => {
       let e = a === "attraction" ? attractions : stays,
         n = s.trim().toLowerCase();
@@ -5071,7 +5092,7 @@ function ExplorePage({ params = {} }) {
                   children: [
                     (0, JSX.jsx)("button", {
                       type: "button",
-                      onClick: () => g(e.id),
+                      onClick: () => openPlace(e.id),
                       className: "text-left",
                       "aria-label": `Open ${e.name}`,
                       children: (0, JSX.jsx)(PlacePicture, { place: e }),
@@ -5095,7 +5116,7 @@ function ExplorePage({ params = {} }) {
                           children: [
                             (0, JSX.jsx)("button", {
                               type: "button",
-                              onClick: () => g(e.id),
+                              onClick: () => openPlace(e.id),
                               className:
                                 "text-left font-display text-[17px] font-bold text-ink hover:text-navy",
                               children: e.name,
@@ -5112,7 +5133,7 @@ function ExplorePage({ params = {} }) {
                           children: [
                             (0, JSX.jsx)("button", {
                               type: "button",
-                              onClick: () => g(e.id),
+                              onClick: () => openPlace(e.id),
                               className:
                                 "h-9 rounded-xl border border-gray-300 px-3 text-sm font-semibold text-navy hover:bg-soft",
                               children: "Details",
@@ -5124,7 +5145,8 @@ function ExplorePage({ params = {} }) {
                                   ? (0, JSX.jsx)(AddToTripButton, { placeId: e.id, compact: true })
                                   : (0, JSX.jsx)("button", {
                                       type: "button",
-                                      onClick: () => g(e.id),
+                                      onClick: () =>
+                                        openPlace(e.id, "Log in or register to request a stay."),
                                       className:
                                         "h-9 w-full rounded-xl bg-brand px-3 text-sm font-semibold text-white hover:bg-brand-dark",
                                       children: "Request a stay",
@@ -5874,7 +5896,7 @@ function MapView({
 
 // PAGE: Map (all places on the map, with filters).
 function MapPage() {
-  let { data, byId, attractions, stays } = useStore(),
+  let { data, byId, attractions, stays, askLogin } = useStore(),
     [i, a] = (0, React.useState)({ attraction: true, stay: true, saved: false }),
     [o, s] = (0, React.useState)(""),
     [c, l] = (0, React.useState)(null),
@@ -5886,6 +5908,9 @@ function MapPage() {
       [i, o, attractions, stays, data.saved],
     ),
     d = c ? byId[c] : null,
+    // Opens the place details. Visitors go to the Log in page instead.
+    openPlace = (id) =>
+      askLogin ? askLogin("Log in or register to see the details of this place.") : l(id),
     f = (e) => a((t) => ({ ...t, [e]: !t[e] }));
   return (0, JSX.jsxs)("div", {
     children: [
@@ -5956,7 +5981,7 @@ function MapPage() {
               (0, JSX.jsx)(MapView, {
                 markers: u,
                 selectedId: c,
-                onSelect: l,
+                onSelect: openPlace,
                 className: "h-[420px] lg:h-[620px]",
               }),
               (0, JSX.jsxs)("p", {
@@ -5985,7 +6010,7 @@ function MapPage() {
                       className:
                         "mt-2 h-10 w-full rounded-xl border border-gray-300 bg-white px-2 text-ink",
                       value: "",
-                      onChange: (e) => l(e.target.value),
+                      onChange: (e) => openPlace(e.target.value),
                       children: [
                         (0, JSX.jsx)("option", { value: "", children: "Choose a place…" }),
                         u.map((e) =>
@@ -6632,7 +6657,7 @@ function tripStaySummary(trip, data, byId, stays) {
 
 // PAGE: Itinerary builder (your saved trips).
 function TripsPage({ params = {} }) {
-  let { data, byId, stays } = useStore(),
+  let { data, byId, stays, askLogin } = useStore(),
     [r, s] = (0, React.useState)(params.tripId || null),
     [i, a] = (0, React.useState)(false),
     o = r ? data.trips.find((e) => e.id === r) : null,
@@ -6682,7 +6707,8 @@ function TripsPage({ params = {} }) {
         title: "Itinerary builder",
         sub: "Your saved trips. Open a trip to see its day-by-day plan and stays.",
         action: (0, JSX.jsxs)(Button, {
-          onClick: () => a(true),
+          onClick: () =>
+            askLogin ? askLogin("Log in or register to create an itinerary.") : a(true),
           children: [(0, JSX.jsx)(Icon, { name: "plus", size: 18 }), "New trip"],
         }),
       }),
@@ -6836,7 +6862,7 @@ var REQUEST_FILTERS = [
 
 // PAGE: Stay requests (the traveller's requests and their status).
 function StayRequestsPage() {
-  let { data, byId, actions } = useStore(),
+  let { data, byId, actions, askLogin } = useStore(),
     [r, i] = (0, React.useState)("all"),
     [a, o] = (0, React.useState)(false),
     [s, c] = (0, React.useState)(null),
@@ -6849,7 +6875,8 @@ function StayRequestsPage() {
         title: "Stay requests",
         sub: "Request a stay and follow its status. No payment is taken in the app.",
         action: (0, JSX.jsxs)(Button, {
-          onClick: () => o(true),
+          onClick: () =>
+            askLogin ? askLogin("Log in or register to request a stay.") : o(true),
           children: [(0, JSX.jsx)(Icon, { name: "plus", size: 18 }), "New request"],
         }),
       }),
@@ -10245,23 +10272,30 @@ function AdminDashboard({ onLogout }) {
 // or the public Traveller dashboard with optional account access.
 function App() {
   let [session, setSession] = (0, React.useState)(undefined),
-    [view, setView] = (0, React.useState)("home");
+    [view, setView] = (0, React.useState)("home"),
+    [loginNotice, setLoginNotice] = (0, React.useState)("");
   (0, React.useEffect)(() => {
     getCurrentSession()
-      .then((current) => setSession(current || { id: "guest", role: "guest", isGuest: true }))
-      .catch(() => setSession({ id: "guest", role: "guest", isGuest: true }));
+      .then((current) => setSession(current || GUEST_SESSION))
+      .catch(() => setSession(GUEST_SESSION));
+  }, []);
+  // Opens the Log in page. "message" tells the visitor why they were sent there.
+  let openLogin = (0, React.useCallback)((message = "") => {
+    setLoginNotice(message);
+    setView("login");
+    window.scrollTo(0, 0);
   }, []);
   let handleLogout = async () => {
     await logOut();
     try { window.history.replaceState(null, "", window.location.pathname); } catch {}
     setView("home");
-    setSession({ id: "guest", role: "guest", isGuest: true });
+    setSession(GUEST_SESSION);
   };
   if (session === undefined) return (0, JSX.jsx)("div", { className: "flex min-h-screen items-center justify-center text-muted", children: "Loading…" });
   if (session.isGuest) {
-    if (view === "login") return (0, JSX.jsx)(LoginPage, { onLogin: setSession, onBack: () => setView("home"), onRegister: () => setView("register") });
-    if (view === "register") return (0, JSX.jsx)(RegisterPage, { onLogin: setSession, onBack: () => setView("home"), onGoLogin: () => setView("login") });
-    return (0, JSX.jsx)(GuestBrowse, { onLogin: () => setView("login"), onRegister: () => setView("register") });
+    if (view === "login") return (0, JSX.jsx)(LoginPage, { notice: loginNotice, onLogin: setSession, onBack: () => setView("home"), onRegister: () => setView("register") });
+    if (view === "register") return (0, JSX.jsx)(RegisterPage, { onLogin: setSession, onBack: () => setView("home"), onGoLogin: () => openLogin() });
+    return (0, JSX.jsx)(GuestBrowse, { onLogin: openLogin, onRegister: () => setView("register") });
   }
   return session.role === "admin"
     ? (0, JSX.jsx)(AdminStore, { session, children: (0, JSX.jsx)(AdminDashboard, { onLogout: handleLogout }) }, session.id)

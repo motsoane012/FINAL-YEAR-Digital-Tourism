@@ -28,8 +28,8 @@
 
    HOW THE APP WORKS (in 3 steps)
      1. The app checks for an existing session ([APP-30]).
-     2. Visitors without a session can look at the places. Details, itineraries and stay requests
-       send them to the Log in page.
+     2. Visitors without a session can look at places and their details. Itineraries, stay
+       requests and saving send them to the Log in page.
      3. Authenticated users see the Traveller, Provider or Admin dashboard ([APP-29]).
 
    TIPS
@@ -1813,8 +1813,8 @@ async function loadGuestData() {
   };
 }
 
-// PART: public read-only store. Visitors can look at the published places,
-// but place details, itineraries, stay requests and saving send them to the Log in page.
+// PART: public read-only store. Visitors can look at the places and their details,
+// but itineraries, stay requests and saving send them to the Log in page.
 // askLogin only exists for visitors, so screens use it to check "is this a visitor?".
 function GuestStore({ onLogin, children }) {
   let loaded = useDashboardData(GUEST_SESSION, loadGuestData);
@@ -4767,7 +4767,7 @@ function SaveButton({ placeId }) {
 
 // PART: place details (photos, info, nearby stays, buttons).
 function PlaceDetails({ place, onSelect }) {
-  let { stays, attractions, data, actions } = useStore(),
+  let { stays, attractions, data, actions, askLogin } = useStore(),
     [o, s] = (0, React.useState)(false);
   (0, React.useEffect)(() => {
     place.kind === "stay" && actions.recordView(place.id);
@@ -4875,7 +4875,9 @@ function PlaceDetails({ place, onSelect }) {
         className: "flex flex-col gap-2",
         children: c
           ? (0, JSX.jsxs)(Button, {
-              onClick: () => s(true),
+              // Visitors can read the details, but must log in to request a stay.
+              onClick: () =>
+                askLogin ? askLogin("Log in or register to request a stay.") : s(true),
               children: [(0, JSX.jsx)(Icon, { name: "bed", size: 18 }), "Request a stay"],
             })
           : (0, JSX.jsx)(AddToTripButton, { placeId: place.id }),
@@ -4960,9 +4962,6 @@ function ExplorePage({ params = {} }) {
     [d, f] = (0, React.useState)(""),
     [p, m] = (0, React.useState)(!!params.saved),
     [h, g] = (0, React.useState)(null),
-    // Opens the place details. Visitors go to the Log in page instead.
-    openPlace = (id, message = "Log in or register to see the details of this place.") =>
-      askLogin ? askLogin(message) : g(id),
     v = (0, React.useMemo)(() => {
       let e = a === "attraction" ? attractions : stays,
         n = s.trim().toLowerCase();
@@ -5092,7 +5091,7 @@ function ExplorePage({ params = {} }) {
                   children: [
                     (0, JSX.jsx)("button", {
                       type: "button",
-                      onClick: () => openPlace(e.id),
+                      onClick: () => g(e.id),
                       className: "text-left",
                       "aria-label": `Open ${e.name}`,
                       children: (0, JSX.jsx)(PlacePicture, { place: e }),
@@ -5116,7 +5115,7 @@ function ExplorePage({ params = {} }) {
                           children: [
                             (0, JSX.jsx)("button", {
                               type: "button",
-                              onClick: () => openPlace(e.id),
+                              onClick: () => g(e.id),
                               className:
                                 "text-left font-display text-[17px] font-bold text-ink hover:text-navy",
                               children: e.name,
@@ -5133,7 +5132,7 @@ function ExplorePage({ params = {} }) {
                           children: [
                             (0, JSX.jsx)("button", {
                               type: "button",
-                              onClick: () => openPlace(e.id),
+                              onClick: () => g(e.id),
                               className:
                                 "h-9 rounded-xl border border-gray-300 px-3 text-sm font-semibold text-navy hover:bg-soft",
                               children: "Details",
@@ -5146,7 +5145,9 @@ function ExplorePage({ params = {} }) {
                                   : (0, JSX.jsx)("button", {
                                       type: "button",
                                       onClick: () =>
-                                        openPlace(e.id, "Log in or register to request a stay."),
+                                        askLogin
+                                          ? askLogin("Log in or register to request a stay.")
+                                          : g(e.id),
                                       className:
                                         "h-9 w-full rounded-xl bg-brand px-3 text-sm font-semibold text-white hover:bg-brand-dark",
                                       children: "Request a stay",
@@ -5618,7 +5619,11 @@ function FlyToPlace({ target }) {
       () => (
         target && t.flyTo([target.lat, target.lng], Math.max(t.getZoom(), 11), { duration: 0.6 }),
         () => {
-          t.stop();
+          // When the user leaves the map page, the map is already removed and stop() gives
+          // an error that makes the whole page blank. So we ignore that error.
+          try {
+            t.stop();
+          } catch {}
         }
       ),
       [t, target],
@@ -5896,7 +5901,7 @@ function MapView({
 
 // PAGE: Map (all places on the map, with filters).
 function MapPage() {
-  let { data, byId, attractions, stays, askLogin } = useStore(),
+  let { data, byId, attractions, stays } = useStore(),
     [i, a] = (0, React.useState)({ attraction: true, stay: true, saved: false }),
     [o, s] = (0, React.useState)(""),
     [c, l] = (0, React.useState)(null),
@@ -5908,9 +5913,6 @@ function MapPage() {
       [i, o, attractions, stays, data.saved],
     ),
     d = c ? byId[c] : null,
-    // Opens the place details. Visitors go to the Log in page instead.
-    openPlace = (id) =>
-      askLogin ? askLogin("Log in or register to see the details of this place.") : l(id),
     f = (e) => a((t) => ({ ...t, [e]: !t[e] }));
   return (0, JSX.jsxs)("div", {
     children: [
@@ -5981,7 +5983,7 @@ function MapPage() {
               (0, JSX.jsx)(MapView, {
                 markers: u,
                 selectedId: c,
-                onSelect: openPlace,
+                onSelect: l,
                 className: "h-[420px] lg:h-[620px]",
               }),
               (0, JSX.jsxs)("p", {
@@ -6010,7 +6012,7 @@ function MapPage() {
                       className:
                         "mt-2 h-10 w-full rounded-xl border border-gray-300 bg-white px-2 text-ink",
                       value: "",
-                      onChange: (e) => openPlace(e.target.value),
+                      onChange: (e) => l(e.target.value),
                       children: [
                         (0, JSX.jsx)("option", { value: "", children: "Choose a place…" }),
                         u.map((e) =>

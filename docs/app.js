@@ -1847,14 +1847,12 @@ function GuestStore({ onLogin, children }) {
 function GuestDashboard({ onLogin, onRegister }) {
   let store = useStore(),
     nav = [
-      ["overview", "Overview", "home"],
       ["explore", "Explore", "explore"],
       ["map", "Map", "map"],
       ["trips", "Itinerary builder", "trips", 0, "Itinerary"],
       ["bookings", "Stay requests", "bookings", 0, "Requests"],
     ],
     pages = {
-      overview: TravellerOverview,
       explore: ExplorePage,
       map: MapPage,
       trips: TripsPage,

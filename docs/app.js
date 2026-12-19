@@ -2214,7 +2214,7 @@ function Button({ variant = "primary", size = "md", className = "", ...r }) {
       soft: "bg-soft text-navy hover:bg-[#E1E8F6]",
       danger: "border border-red-200 bg-white text-red-700 hover:bg-red-50",
     }[variant],
-    a = { sm: "h-9 px-3 text-sm", md: "h-11 px-4 text-[15px]", lg: "h-12 px-5 text-base" }[size];
+    a = { sm: "h-11 px-4 text-[15px]", md: "h-12 px-5 text-base", lg: "h-14 px-6 text-base" }[size];
   return (0, JSX.jsx)("button", {
     type: "button",
     className: `inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${i} ${a} ${className}`,
@@ -2578,7 +2578,7 @@ function pageFromHash(pages, fallback) {
   }
 }
 
-// PART: the dashboard layout for everyone: side menu, phone menu at the bottom,
+// PART: the dashboard layout for everyone: top menu bar, phone menu at the bottom,
 // loading screen and messages.
 function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, guest = false, onLogin, onRegister }) {
   let { data, error, toast, reload } = store,
@@ -2636,153 +2636,153 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, guest = 
   let CurrentPage = pages[page],
     profile = data.profile,
     initials = `${profile.firstName?.[0] || ""}${profile.lastName?.[0] || ""}`.toUpperCase(),
-    mobileTabs = mobileNav || nav.slice(0, 5).map((e) => e[0]);
+    mobileTabs = mobileNav || nav.slice(0, 5).map((e) => e[0]),
+    // Top menu: every page except Profile (the round name button opens Profile).
+    topNav = nav.filter(([e]) => e !== "profile");
   return (0, JSX.jsxs)("div", {
-    className: "min-h-screen bg-bg lg:flex",
+    className: "min-h-screen bg-bg",
     children: [
-      (0, JSX.jsxs)("aside", {
-        className:
-          "sticky top-0 hidden h-screen w-72 shrink-0 flex-col border-r border-line bg-white px-4 py-5 lg:flex",
-        children: [
-          (0, JSX.jsx)("button", {
-            type: "button",
-            onClick: () => goTo(firstPage),
-            className: "px-2 text-left",
-            "aria-label": "Go to dashboard home",
-            children: (0, JSX.jsx)(Logo, {}),
-          }),
-          role !== "traveller" &&
-            (0, JSX.jsx)("span", {
-              className:
-                "mx-2 mt-4 self-start rounded-full bg-navy px-2.5 py-1 text-[11px] font-bold tracking-wide text-white",
-              children: role === "admin" ? "ADMIN" : "PROVIDER",
+      // TOP MENU BAR (computers and big screens). Styles: .dte-topbar in style.css.
+      (0, JSX.jsx)("header", {
+        className: "dte-topbar",
+        children: (0, JSX.jsxs)("div", {
+          className: "dte-topbar-inner",
+          children: [
+            (0, JSX.jsx)("button", {
+              type: "button",
+              onClick: () => goTo(firstPage),
+              className: "dte-topbar-logo",
+              "aria-label": "Go to dashboard home",
+              children: (0, JSX.jsx)(Logo, {}),
             }),
-          (0, JSX.jsx)("nav", {
-            "aria-label": "Dashboard",
-            className: "mt-6 flex flex-col gap-1",
-            children: nav.map(([e, t, n, r]) =>
-              (0, JSX.jsxs)(
-                "button",
-                {
-                  type: "button",
-                  onClick: () => goTo(e),
-                  "aria-current": page === e ? "page" : undefined,
-                  className: `flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-semibold transition ${page === e ? "bg-navy text-white" : "text-gray-700 hover:bg-gray-100"}`,
-                  children: [
-                    (0, JSX.jsx)(Icon, { name: n }),
-                    t,
-                    r > 0 &&
-                      (0, JSX.jsx)("span", {
-                        className: `ml-auto rounded-full px-2 text-xs ${page === e ? "bg-white/20" : "bg-amber-100 text-amber-900"}`,
-                        children: r,
-                      }),
-                  ],
-                },
-                e,
+            role !== "traveller" &&
+              (0, JSX.jsx)("span", {
+                className: "dte-role-badge",
+                children: role === "admin" ? "ADMIN" : "PROVIDER",
+              }),
+            (0, JSX.jsx)("nav", {
+              "aria-label": "Main menu",
+              className: "dte-topnav",
+              children: topNav.map(([e, t, n, r]) =>
+                (0, JSX.jsxs)(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => goTo(e),
+                    "aria-current": page === e ? "page" : undefined,
+                    className: `dte-topnav-link ${page === e ? "is-active" : ""}`,
+                    children: [
+                      (0, JSX.jsx)(Icon, { name: n, size: 19 }),
+                      t,
+                      r > 0 && (0, JSX.jsx)("span", { className: "dte-topnav-count", children: r }),
+                    ],
+                  },
+                  e,
+                ),
               ),
-            ),
-          }),
-          // Name, role and log out box (only for people who are logged in).
-          !guest && (0, JSX.jsxs)("div", {
-            className: "mt-auto flex items-center gap-3 rounded-xl border border-line p-3",
-            children: [
-              (0, JSX.jsx)("button", {
-                type: "button",
-                onClick: () => goTo("profile"),
-                "aria-label": "Profile",
-                className:
-                  "flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-mint font-bold text-brand-dark",
-                children: initials,
-              }),
-              (0, JSX.jsxs)("span", {
-                className: "min-w-0 flex-1",
-                children: [
-                  (0, JSX.jsxs)("span", {
-                    className: "block truncate text-sm font-semibold",
-                    children: [profile.firstName, " ", profile.lastName],
-                  }),
-                  (0, JSX.jsx)("span", {
-                    className: "block truncate text-xs text-muted",
-                    children: ROLE_TITLES[role],
-                  }),
-                ],
-              }),
-              (0, JSX.jsx)("button", {
-                type: "button",
-                onClick: onLogout,
-                "aria-label": "Log out",
-                title: "Log out",
-                className:
-                  "flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100",
-                children: (0, JSX.jsx)(Icon, { name: "logout", size: 18 }),
-              }),
-            ],
-          }),
-        ],
-      }),
-      (0, JSX.jsxs)("header", {
-        className:
-          "sticky top-0 z-[500] flex items-center justify-between border-b border-line bg-white px-4 py-3 lg:hidden",
-        children: [
-          (0, JSX.jsx)("button", {
-            type: "button",
-            onClick: () => goTo(firstPage),
-            "aria-label": "Go to dashboard home",
-            children: (0, JSX.jsx)(Logo, {}),
-          }),
-          !guest && (0, JSX.jsxs)("div", {
-            className: "flex items-center gap-1",
-            children: [
-              (0, JSX.jsx)("button", {
-                type: "button",
-                onClick: () => goTo("profile"),
-                "aria-label": "Profile",
-                "aria-current": page === "profile" ? "page" : undefined,
-                className: `flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold ${page === "profile" ? "bg-navy text-white" : "bg-mint text-brand-dark"}`,
-                children: initials,
-              }),
-              (0, JSX.jsx)("button", {
-                type: "button",
-                onClick: onLogout,
-                "aria-label": "Log out",
-                className:
-                  "flex h-10 w-10 items-center justify-center rounded-xl text-navy hover:bg-soft",
-                children: (0, JSX.jsx)(Icon, { name: "logout", size: 20 }),
-              }),
-            ],
-          }),
-        ],
-      }),
-      (0, JSX.jsxs)("main", {
-        className: "min-w-0 flex-1 px-4 pb-28 pt-5 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8",
-        children: [
-          guest &&
-            (0, JSX.jsxs)("div", {
-              className: "mx-auto mb-6 flex max-w-6xl flex-wrap items-center justify-between gap-3",
-              children: [
-                (0, JSX.jsxs)("div", {
-                  className: "min-w-0",
-                  
-                }),
-                (0, JSX.jsxs)("div", {
-                  className: "flex shrink-0 items-center gap-2",
-                  children: [
+            }),
+            (0, JSX.jsx)("div", {
+              className: "dte-topbar-right",
+              children: guest
+                ? [
                     (0, JSX.jsx)("button", {
                       type: "button",
                       onClick: onLogin,
-                      className: "h-10 rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-navy transition hover:bg-gray-50",
+                      className: "dte-btn-outline",
                       children: "Log in",
-                    }),
+                    }, "login"),
                     (0, JSX.jsx)("button", {
                       type: "button",
                       onClick: onRegister,
-                      className: "h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-white transition hover:bg-brand-dark",
+                      className: "dte-btn-green",
                       children: "Sign up",
-                    }),
+                    }, "register"),
+                  ]
+                : [
+                    (0, JSX.jsxs)("button", {
+                      type: "button",
+                      onClick: () => goTo("profile"),
+                      "aria-current": page === "profile" ? "page" : undefined,
+                      className: `dte-user-chip ${page === "profile" ? "is-active" : ""}`,
+                      title: "Profile",
+                      children: [
+                        (0, JSX.jsx)("span", { className: "dte-avatar", children: initials }),
+                        (0, JSX.jsxs)("span", {
+                          className: "dte-user-text",
+                          children: [
+                            (0, JSX.jsxs)("span", { className: "dte-user-name", children: [profile.firstName, " ", profile.lastName] }),
+                            (0, JSX.jsx)("span", { className: "dte-user-role", children: ROLE_TITLES[role] }),
+                          ],
+                        }),
+                      ],
+                    }, "me"),
+                    (0, JSX.jsx)("button", {
+                      type: "button",
+                      onClick: onLogout,
+                      "aria-label": "Log out",
+                      title: "Log out",
+                      className: "dte-icon-btn",
+                      children: (0, JSX.jsx)(Icon, { name: "logout", size: 20 }),
+                    }, "logout"),
                   ],
-                }),
-              ],
             }),
+          ],
+        }),
+      }),
+      // TOP BAR FOR PHONES (menu tabs are at the bottom of the screen).
+      (0, JSX.jsxs)("header", {
+        className:
+          "sticky top-0 z-[500] flex items-center justify-between gap-2 border-b border-line bg-white px-4 py-3 lg:hidden",
+        children: [
+          (0, JSX.jsx)("button", {
+            type: "button",
+            onClick: () => goTo(firstPage),
+            "aria-label": "Go to dashboard home",
+            children: (0, JSX.jsx)(Logo, {}),
+          }),
+          guest
+            ? (0, JSX.jsxs)("div", {
+                className: "flex shrink-0 items-center gap-2",
+                children: [
+                  (0, JSX.jsx)("button", {
+                    type: "button",
+                    onClick: onLogin,
+                    className: "dte-btn-outline",
+                    children: "Log in",
+                  }),
+                  (0, JSX.jsx)("button", {
+                    type: "button",
+                    onClick: onRegister,
+                    className: "dte-btn-green",
+                    children: "Sign up",
+                  }),
+                ],
+              })
+            : (0, JSX.jsxs)("div", {
+                className: "flex items-center gap-1",
+                children: [
+                  (0, JSX.jsx)("button", {
+                    type: "button",
+                    onClick: () => goTo("profile"),
+                    "aria-label": "Profile",
+                    "aria-current": page === "profile" ? "page" : undefined,
+                    className: `flex h-11 w-11 items-center justify-center rounded-full text-sm font-bold ${page === "profile" ? "bg-navy text-white" : "bg-mint text-brand-dark"}`,
+                    children: initials,
+                  }),
+                  (0, JSX.jsx)("button", {
+                    type: "button",
+                    onClick: onLogout,
+                    "aria-label": "Log out",
+                    className: "flex h-11 w-11 items-center justify-center rounded-xl text-navy hover:bg-soft",
+                    children: (0, JSX.jsx)(Icon, { name: "logout", size: 20 }),
+                  }),
+                ],
+              }),
+        ],
+      }),
+      (0, JSX.jsxs)("main", {
+        className: "min-w-0 px-4 pb-28 pt-5 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8",
+        children: [
           profile.mustChangePassword &&
             page !== "profile" &&
             (0, JSX.jsxs)("div", {
@@ -2799,21 +2799,22 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, guest = 
                 (0, JSX.jsx)("button", {
                   type: "button",
                   onClick: () => goTo("profile"),
-                  className: "rounded-lg bg-amber-900 px-3 py-1.5 font-semibold text-white",
+                  className: "h-11 rounded-xl bg-amber-900 px-4 font-semibold text-white",
                   children: "Change password",
                 }),
               ],
             }),
           (0, JSX.jsx)("div", {
-            className: "mx-auto max-w-6xl",
+            className: "dte-page mx-auto max-w-6xl",
             children: (0, JSX.jsx)(
               CurrentPage,
               { go: goTo, params: pageParams },
               page + JSON.stringify(pageParams),
             ),
-          }),
+          }, page),
         ],
       }),
+      // PHONE MENU at the bottom of the screen.
       (0, JSX.jsx)("nav", {
         "aria-label": "Dashboard",
         className: "fixed inset-x-0 bottom-0 z-[500] grid border-t border-line bg-white lg:hidden",
@@ -4526,29 +4527,45 @@ function StayRequestForm({ stayId, defaultCheckIn, onDone }) {
   });
 }
 
-// PART: pop-up window.
+// PART: pop-up window. It slides and fades in when it opens and out when it closes
+// (styles: .dte-modal-... in style.css).
 function Modal({ title, onClose, children, wide = false }) {
-  let i = (0, React.useRef)(null);
+  let i = (0, React.useRef)(null),
+    closeRef = (0, React.useRef)(onClose),
+    timer = (0, React.useRef)(null),
+    [closing, setClosing] = (0, React.useState)(false);
+  closeRef.current = onClose;
+  // Plays the closing animation first, then closes the window.
+  let requestClose = (0, React.useCallback)(() => {
+    if (timer.current) return;
+    let reduce = false;
+    try {
+      reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    } catch {}
+    if (reduce) return closeRef.current();
+    setClosing(true);
+    timer.current = setTimeout(() => closeRef.current(), 220);
+  }, []);
   return (
     (0, React.useEffect)(() => {
       let e = document.activeElement;
       i.current?.focus();
       let n = (e) => {
-        e.key === "Escape" && onClose();
+        e.key === "Escape" && requestClose();
       };
-      return (
-        document.addEventListener("keydown", n),
-        () => {
-          document.removeEventListener("keydown", n);
-          e?.focus?.();
-        }
-      );
-    }, [onClose]),
+      document.addEventListener("keydown", n);
+      document.body.style.overflow = "hidden";
+      return () => {
+        document.removeEventListener("keydown", n);
+        document.body.style.overflow = "";
+        clearTimeout(timer.current);
+        e?.focus?.();
+      };
+    }, [requestClose]),
     (0, JSX.jsx)("div", {
-      className:
-        "fixed inset-0 z-[1000] flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4",
+      className: `dte-modal-backdrop fixed inset-0 z-[1000] flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4 ${closing ? "is-closing" : ""}`,
       onMouseDown: (e) => {
-        e.target === e.currentTarget && onClose();
+        e.target === e.currentTarget && requestClose();
       },
       children: (0, JSX.jsxs)("div", {
         ref: i,
@@ -4556,7 +4573,7 @@ function Modal({ title, onClose, children, wide = false }) {
         role: "dialog",
         "aria-modal": "true",
         "aria-label": title,
-        className: `max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white shadow-xl outline-none sm:rounded-2xl ${wide ? "sm:max-w-3xl" : "sm:max-w-lg"}`,
+        className: `dte-modal-panel max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white shadow-xl outline-none sm:rounded-2xl ${wide ? "sm:max-w-3xl" : "sm:max-w-lg"}`,
         children: [
           (0, JSX.jsxs)("div", {
             className:
@@ -4568,22 +4585,22 @@ function Modal({ title, onClose, children, wide = false }) {
               }),
               (0, JSX.jsx)("button", {
                 type: "button",
-                onClick: onClose,
+                onClick: requestClose,
                 "aria-label": "Close",
                 className:
-                  "flex h-9 w-9 items-center justify-center rounded-full text-gray-600 hover:bg-gray-100",
+                  "flex h-11 w-11 items-center justify-center rounded-full text-gray-600 hover:bg-gray-100",
                 children: (0, JSX.jsx)(Icon, { name: "x" }),
               }),
             ],
           }),
-          (0, JSX.jsx)("div", { className: "p-5", children }),
+          // "key" restarts the content animation when another place is opened inside.
+          (0, JSX.jsx)("div", { className: "dte-modal-body p-5", children }, title),
         ],
       }),
     })
   );
 }
 
-// PART: "Add to trip" button.
 function AddToTripButton({ placeId, compact = false }) {
   let { data, actions, byId } = useStore(),
     [i, a] = (0, React.useState)(false),
@@ -4746,7 +4763,7 @@ function SaveButton({ placeId }) {
     onClick: () => actions.toggleSave(placeId),
     "aria-pressed": r,
     "aria-label": r ? "Remove from saved" : "Save place",
-    className: `flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition ${r ? "border-rose-200 bg-rose-50 text-rose-600" : "border-gray-300 bg-white text-gray-600 hover:bg-gray-50"}`,
+    className: `flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition ${r ? "border-rose-200 bg-rose-50 text-rose-600" : "border-gray-300 bg-white text-gray-600 hover:bg-gray-50"}`,
     children: (0, JSX.jsx)("svg", {
       width: "18",
       height: "18",
@@ -5085,12 +5102,12 @@ function ExplorePage({ params = {} }) {
               (0, JSX.jsxs)(
                 Card,
                 {
-                  className: "flex flex-col overflow-hidden",
+                  className: "dte-place-card flex flex-col overflow-hidden",
                   children: [
                     (0, JSX.jsx)("button", {
                       type: "button",
                       onClick: () => g(e.id),
-                      className: "text-left",
+                      className: "dte-place-photo text-left",
                       "aria-label": `Open ${e.name}`,
                       children: (0, JSX.jsx)(PlacePicture, { place: e }),
                     }),
@@ -5132,7 +5149,7 @@ function ExplorePage({ params = {} }) {
                               type: "button",
                               onClick: () => g(e.id),
                               className:
-                                "h-9 rounded-xl border border-gray-300 px-3 text-sm font-semibold text-navy hover:bg-soft",
+                                "h-11 rounded-xl border border-gray-300 px-4 text-[15px] font-semibold text-navy hover:bg-soft",
                               children: "Details",
                             }),
                             (0, JSX.jsx)("div", {
@@ -5147,7 +5164,7 @@ function ExplorePage({ params = {} }) {
                                           ? askLogin("Log in or register to request a stay.")
                                           : g(e.id),
                                       className:
-                                        "h-9 w-full rounded-xl bg-brand px-3 text-sm font-semibold text-white hover:bg-brand-dark",
+                                        "h-11 w-full rounded-xl bg-brand px-4 text-[15px] font-semibold text-white hover:bg-brand-dark",
                                       children: "Request a stay",
                                     }),
                             }),

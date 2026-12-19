@@ -1846,14 +1846,16 @@ function GuestStore({ onLogin, children }) {
 // Public landing view: Explore is the first screen; account access remains optional.
 function GuestDashboard({ onLogin, onRegister }) {
   let store = useStore(),
+    // Top menu for visitors. Stay requests is not in the menu (it needs an account).
     nav = [
-      ["explore", "Explore", "explore"],
+      ["explore", "Attractions", "pin"],
+      ["stays", "Places to stay", "bed", 0, "Stays"],
       ["map", "Map", "map"],
-      ["trips", "Itinerary builder", "trips", 0, "Itinerary"],
-      ["bookings", "Stay requests", "bookings", 0, "Requests"],
+      ["trips", "Plan a trip", "trips", 0, "Plan trip"],
     ],
     pages = {
-      explore: ExplorePage,
+      explore: AttractionsPage,
+      stays: StaysPage,
       map: MapPage,
       trips: TripsPage,
       bookings: StayRequestsPage,
@@ -2580,11 +2582,30 @@ function pageFromHash(pages, fallback) {
 
 // PART: the dashboard layout for everyone: top menu bar, phone menu at the bottom,
 // loading screen and messages.
-function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, guest = false, onLogin, onRegister }) {
+// "accountNav" lists pages that go in the account menu (under the name button)
+// instead of the top menu.
+function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, accountNav = [], guest = false, onLogin, onRegister }) {
   let { data, error, toast, reload } = store,
     firstPage = nav[0][0],
     [page, setPage] = (0, React.useState)(() => pageFromHash(pages, firstPage)),
-    [pageParams, setPageParams] = (0, React.useState)({});
+    [pageParams, setPageParams] = (0, React.useState)({}),
+    [menuOpen, setMenuOpen] = (0, React.useState)(false);
+  // Closes the account menu when the user clicks outside it or presses Escape.
+  (0, React.useEffect)(() => {
+    if (!menuOpen) return;
+    let click = (e) => {
+        e.target.closest?.(".dte-account") || setMenuOpen(false);
+      },
+      key = (e) => {
+        e.key === "Escape" && setMenuOpen(false);
+      };
+    document.addEventListener("mousedown", click);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("mousedown", click);
+      document.removeEventListener("keydown", key);
+    };
+  }, [menuOpen]);
   (0, React.useEffect)(() => {
     let e = () => setPage(pageFromHash(pages, firstPage));
     return (
@@ -2593,6 +2614,7 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, guest = 
     );
   }, [pages, firstPage]);
   let goTo = (e, t = {}) => {
+    setMenuOpen(false);
     setPage(e);
     setPageParams(t);
     try {
@@ -2638,7 +2660,53 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, guest = 
     initials = `${profile.firstName?.[0] || ""}${profile.lastName?.[0] || ""}`.toUpperCase(),
     mobileTabs = mobileNav || nav.slice(0, 5).map((e) => e[0]),
     // Top menu: every page except Profile (the round name button opens Profile).
-    topNav = nav.filter(([e]) => e !== "profile");
+    topNav = nav.filter(([e]) => e !== "profile" && !accountNav.includes(e)),
+    menuItems = nav.filter(([e]) => e === "profile" || accountNav.includes(e)),
+    menuActive = menuItems.some(([e]) => e === page),
+    // PART: the account menu that opens under the name button.
+    accountMenu = menuOpen &&
+      (0, JSX.jsxs)("div", {
+        className: "dte-menu",
+        role: "menu",
+        children: [
+          (0, JSX.jsxs)("div", {
+            className: "dte-menu-head",
+            children: [
+              (0, JSX.jsxs)("span", { className: "dte-user-name", children: [profile.firstName, " ", profile.lastName] }),
+              (0, JSX.jsx)("span", { className: "dte-user-role", children: ROLE_TITLES[role] }),
+            ],
+          }),
+          menuItems.map(([e, t, n, r]) =>
+            (0, JSX.jsxs)(
+              "button",
+              {
+                type: "button",
+                role: "menuitem",
+                onClick: () => goTo(e),
+                "aria-current": page === e ? "page" : undefined,
+                className: `dte-menu-item ${page === e ? "is-active" : ""}`,
+                children: [
+                  (0, JSX.jsx)(Icon, { name: n, size: 19 }),
+                  t,
+                  r > 0 && (0, JSX.jsx)("span", { className: "dte-topnav-count", children: r }),
+                ],
+              },
+              e,
+            ),
+          ),
+          (0, JSX.jsxs)("button", {
+            type: "button",
+            role: "menuitem",
+            onClick: () => {
+              setMenuOpen(false);
+              onLogout();
+            },
+            className: "dte-menu-item dte-menu-logout",
+            children: [(0, JSX.jsx)(Icon, { name: "logout", size: 19 }), "Log out"],
+          }),
+        ],
+      }),
+    pendingCount = menuItems.reduce((sum, e) => sum + (e[3] || 0), 0);
   return (0, JSX.jsxs)("div", {
     className: "min-h-screen bg-bg",
     children: [
@@ -2698,33 +2766,31 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, guest = 
                       children: "Sign up",
                     }, "register"),
                   ]
-                : [
-                    (0, JSX.jsxs)("button", {
-                      type: "button",
-                      onClick: () => goTo("profile"),
-                      "aria-current": page === "profile" ? "page" : undefined,
-                      className: `dte-user-chip ${page === "profile" ? "is-active" : ""}`,
-                      title: "Profile",
-                      children: [
-                        (0, JSX.jsx)("span", { className: "dte-avatar", children: initials }),
-                        (0, JSX.jsxs)("span", {
-                          className: "dte-user-text",
-                          children: [
-                            (0, JSX.jsxs)("span", { className: "dte-user-name", children: [profile.firstName, " ", profile.lastName] }),
-                            (0, JSX.jsx)("span", { className: "dte-user-role", children: ROLE_TITLES[role] }),
-                          ],
-                        }),
-                      ],
-                    }, "me"),
-                    (0, JSX.jsx)("button", {
-                      type: "button",
-                      onClick: onLogout,
-                      "aria-label": "Log out",
-                      title: "Log out",
-                      className: "dte-icon-btn",
-                      children: (0, JSX.jsx)(Icon, { name: "logout", size: 20 }),
-                    }, "logout"),
-                  ],
+                : (0, JSX.jsxs)("div", {
+                    className: "dte-account",
+                    children: [
+                      (0, JSX.jsxs)("button", {
+                        type: "button",
+                        onClick: () => setMenuOpen(!menuOpen),
+                        "aria-haspopup": "menu",
+                        "aria-expanded": menuOpen,
+                        className: `dte-user-chip ${menuActive || menuOpen ? "is-active" : ""}`,
+                        children: [
+                          (0, JSX.jsx)("span", { className: "dte-avatar", children: initials }),
+                          (0, JSX.jsxs)("span", {
+                            className: "dte-user-text",
+                            children: [
+                              (0, JSX.jsxs)("span", { className: "dte-user-name", children: [profile.firstName, " ", profile.lastName] }),
+                              (0, JSX.jsx)("span", { className: "dte-user-role", children: ROLE_TITLES[role] }),
+                            ],
+                          }),
+                          pendingCount > 0 && (0, JSX.jsx)("span", { className: "dte-topnav-count", children: pendingCount }),
+                          (0, JSX.jsx)(Icon, { name: "down", size: 16, className: `dte-chevron ${menuOpen ? "is-open" : ""}` }),
+                        ],
+                      }),
+                      accountMenu,
+                    ],
+                  }),
             }),
           ],
         }),
@@ -2759,23 +2825,21 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, guest = 
                 ],
               })
             : (0, JSX.jsxs)("div", {
-                className: "flex items-center gap-1",
+                className: "dte-account",
                 children: [
-                  (0, JSX.jsx)("button", {
+                  (0, JSX.jsxs)("button", {
                     type: "button",
-                    onClick: () => goTo("profile"),
-                    "aria-label": "Profile",
-                    "aria-current": page === "profile" ? "page" : undefined,
-                    className: `flex h-11 w-11 items-center justify-center rounded-full text-sm font-bold ${page === "profile" ? "bg-navy text-white" : "bg-mint text-brand-dark"}`,
-                    children: initials,
+                    onClick: () => setMenuOpen(!menuOpen),
+                    "aria-label": "Account menu",
+                    "aria-haspopup": "menu",
+                    "aria-expanded": menuOpen,
+                    className: `relative flex h-11 w-11 items-center justify-center rounded-full text-sm font-bold ${menuActive || menuOpen ? "bg-navy text-white" : "bg-mint text-brand-dark"}`,
+                    children: [
+                      initials,
+                      pendingCount > 0 && (0, JSX.jsx)("span", { className: "dte-dot" }),
+                    ],
                   }),
-                  (0, JSX.jsx)("button", {
-                    type: "button",
-                    onClick: onLogout,
-                    "aria-label": "Log out",
-                    className: "flex h-11 w-11 items-center justify-center rounded-xl text-navy hover:bg-soft",
-                    children: (0, JSX.jsx)(Icon, { name: "logout", size: 20 }),
-                  }),
+                  accountMenu,
                 ],
               }),
         ],
@@ -4780,6 +4844,16 @@ function SaveButton({ placeId }) {
   });
 }
 
+// PAGE: Attractions (the Explore page showing attractions only).
+function AttractionsPage(props) {
+  return (0, JSX.jsx)(ExplorePage, { ...props, kind: "attraction" });
+}
+
+// PAGE: Places to stay (the Explore page showing accommodation only).
+function StaysPage(props) {
+  return (0, JSX.jsx)(ExplorePage, { ...props, kind: "stay" });
+}
+
 // PART: place details (photos, info, nearby stays, buttons).
 function PlaceDetails({ place, onSelect }) {
   let { stays, attractions, data, actions, askLogin } = useStore(),
@@ -4969,9 +5043,11 @@ function PlaceDetails({ place, onSelect }) {
 }
 
 // PAGE: Explore (search and filter attractions and places to stay).
-function ExplorePage({ params = {} }) {
+// "kind" says which list the page shows: "attraction" (Attractions page) or "stay"
+// (Places to stay page). Both menu items use this same page.
+function ExplorePage({ params = {}, kind = "attraction" }) {
   let { data, byId, attractions, stays, askLogin } = useStore(),
-    [a, o] = (0, React.useState)("attraction"),
+    a = kind,
     [s, c] = (0, React.useState)(""),
     [l, u] = (0, React.useState)(""),
     [d, f] = (0, React.useState)(""),
@@ -4992,53 +5068,17 @@ function ExplorePage({ params = {} }) {
   return (0, JSX.jsxs)("div", {
     children: [
       (0, JSX.jsx)(PageHeader, {
-        title: "Explore",
-        sub: "Verified attractions and places to stay across Lesotho.",
+        title: a === "attraction" ? "Attractions" : "Places to stay",
+        sub:
+          a === "attraction"
+            ? "Verified places to visit across Lesotho."
+            : "Verified lodges, hotels and guesthouses across Lesotho.",
       }),
       (0, JSX.jsxs)(Card, {
         className: "mb-5 flex flex-col gap-3 p-4",
         children: [
           (0, JSX.jsxs)("div", {
-            className: "flex flex-wrap gap-2",
-            role: "tablist",
-            "aria-label": "Type",
-            children: [
-              [
-                ["attraction", "Attractions"],
-                ["stay", "Places to stay"],
-              ].map(([e, t]) =>
-                (0, JSX.jsx)(
-                  "button",
-                  {
-                    type: "button",
-                    role: "tab",
-                    "aria-selected": a === e,
-                    onClick: () => {
-                      o(e);
-                      f("");
-                    },
-                    className: `h-9 rounded-full px-4 text-sm font-semibold ${a === e ? "bg-navy text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`,
-                    children: t,
-                  },
-                  e,
-                ),
-              ),
-              (0, JSX.jsxs)("label", {
-                className: "ml-auto flex items-center gap-2 text-sm font-medium text-gray-700",
-                children: [
-                  (0, JSX.jsx)("input", {
-                    type: "checkbox",
-                    className: "h-4 w-4 accent-[#0B7A3B]",
-                    checked: p,
-                    onChange: (e) => m(e.target.checked),
-                  }),
-                  "Saved only",
-                ],
-              }),
-            ],
-          }),
-          (0, JSX.jsxs)("div", {
-            className: "grid gap-3 sm:grid-cols-[2fr_1fr_1fr]",
+            className: "dte-filter-row",
             children: [
               (0, JSX.jsxs)("label", {
                 className: "relative",
@@ -5080,6 +5120,18 @@ function ExplorePage({ params = {} }) {
                         .sort()
                         .map((e) => ({ id: e, label: e }))
                   ).map((e) => (0, JSX.jsx)("option", { value: e.id, children: e.label }, e.id)),
+                ],
+              }),
+              (0, JSX.jsxs)("label", {
+                className: "dte-saved-toggle",
+                children: [
+                  (0, JSX.jsx)("input", {
+                    type: "checkbox",
+                    className: "h-4 w-4 accent-[#0B7A3B]",
+                    checked: p,
+                    onChange: (e) => m(e.target.checked),
+                  }),
+                  "Saved only",
                 ],
               }),
             ],
@@ -6310,7 +6362,7 @@ function TripEditor({ trip, onSaved }) {
               c.stops.length === 0 &&
                 (0, JSX.jsx)("p", {
                   className: "rounded-xl bg-gray-50 p-4 text-sm text-muted",
-                  children: "No places yet. Add some below or from Explore.",
+                  children: "No places yet. Add some below or from the Attractions page.",
                 }),
               (0, JSX.jsx)("ol", {
                 className: "flex flex-col gap-2",
@@ -6733,7 +6785,7 @@ function TripsPage({ params = {} }) {
         ? (0, JSX.jsx)(EmptyState, {
             icon: "trips",
             title: "No trips yet",
-            children: "Press “New trip” to start planning, or add places from Explore.",
+            children: "Press “New trip” to start planning, or add places from the Attractions page.",
           })
         : (0, JSX.jsxs)(Card, {
             className: "overflow-hidden p-0",
@@ -6917,7 +6969,7 @@ function StayRequestsPage() {
         ? (0, JSX.jsx)(EmptyState, {
             icon: "bookings",
             title: "No requests here",
-            children: "Open a place to stay on the map or in Explore and press “Request a stay”.",
+            children: "Open a place to stay on the map or on the Places to stay page and press “Request a stay”.",
           })
         : (0, JSX.jsx)("div", {
             className: "flex flex-col gap-3",
@@ -10177,8 +10229,8 @@ function UsersPage() {
    [APP-29] DASHBOARDS (menu for each role)
    ============================================================================================ */
 
-// PAGE: Traveller dashboard (menu: Overview, Explore, Map, Itinerary builder,
-// Stay requests, Profile).
+// PAGE: Traveller dashboard (top menu: Attractions, Places to stay, Map, Plan a trip;
+// account menu: My overview, Stay requests, Profile, Log out).
 function TravellerDashboard({ onLogout }) {
   let t = useStore();
   (0, React.useEffect)(() => {
@@ -10191,11 +10243,14 @@ function TravellerDashboard({ onLogout }) {
     }, 1200);
     return () => clearTimeout(e);
   }, []);
+  // Top menu: Attractions, Places to stay, Map, Plan a trip.
+  // My overview, Stay requests and Profile are in the account menu (name button).
   let n = [
-    ["explore", "Explore", "explore"],
-    ["overview", "Overview", "home"],
+    ["explore", "Attractions", "pin"],
+    ["stays", "Places to stay", "bed", 0, "Stays"],
     ["map", "Map", "map"],
-    ["trips", "Itinerary builder", "trips", 0, "Itinerary"],
+    ["trips", "Plan a trip", "trips", 0, "Plan trip"],
+    ["overview", "My overview", "home"],
     [
       "bookings",
       "Stay requests",
@@ -10207,9 +10262,12 @@ function TravellerDashboard({ onLogout }) {
   ];
   return (0, JSX.jsx)(DashboardShell, {
     nav: n,
+    accountNav: ["overview", "bookings"],
+    mobileNav: ["explore", "stays", "map", "trips", "bookings"],
     pages: {
       overview: TravellerOverview,
-      explore: ExplorePage,
+      explore: AttractionsPage,
+      stays: StaysPage,
       map: MapPage,
       trips: TripsPage,
       bookings: StayRequestsPage,

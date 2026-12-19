@@ -247,6 +247,121 @@ button.w-10 {
   }
 }
 
+/* ---- Attractions / Places to stay: search, district, category and "Saved only" in one row ---- */
+.dte-filter-row {
+  display: grid;
+  gap: 0.75rem;
+  align-items: center;
+}
+@media (width>=40rem) {
+  .dte-filter-row {
+    grid-template-columns: 2fr 1fr 1fr auto;
+  }
+}
+.dte-saved-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 0.85rem;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+  cursor: pointer;
+}
+.dte-saved-toggle:has(input:checked) {
+  border-color: #bbe3cb;
+  background: var(--color-mint);
+  color: var(--color-brand-dark);
+}
+
+/* ---- Account menu (opens under the name button) ---- */
+.dte-account {
+  position: relative;
+}
+.dte-chevron {
+  color: var(--color-muted);
+  transition: transform 0.2s;
+}
+.dte-chevron.is-open {
+  transform: rotate(180deg);
+}
+.dte-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 950;
+  width: 250px;
+  padding: 0.4rem;
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 18px 40px -12px rgba(10, 42, 102, 0.3);
+  transform-origin: top right;
+  animation: dte-menu-in 0.18s ease-out;
+}
+.dte-menu-head {
+  display: flex;
+  flex-direction: column;
+  padding: 0.6rem 0.75rem 0.7rem;
+  margin-bottom: 0.3rem;
+  border-bottom: 1px solid var(--color-line);
+}
+.dte-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  height: 48px;
+  padding: 0 0.75rem;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #374151;
+  text-align: left;
+}
+.dte-menu-item .dte-topnav-count {
+  margin-left: auto;
+}
+.dte-menu-item:hover {
+  background: var(--color-soft);
+  color: var(--color-navy);
+}
+.dte-menu-item.is-active {
+  background: var(--color-soft);
+  color: var(--color-navy);
+}
+.dte-menu-logout {
+  margin-top: 0.3rem;
+  border-top: 1px solid var(--color-line);
+  border-radius: 0 0 10px 10px;
+  color: #b91c1c;
+}
+.dte-menu-logout:hover {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+.dte-dot {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: var(--color-amber-500);
+}
+@keyframes dte-menu-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dte-menu { animation: none; }
+}
+
 /* ---- The map keeps its own layers, so its buttons never slide over the top menu bar ---- */
 .leaflet-container {
   isolation: isolate;

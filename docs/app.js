@@ -394,29 +394,29 @@ var SEED_PLACES = [
   },
 ];
 
-// DATA: where a trip can start: Maseru, the airport and all 14 border posts of Lesotho.
-// Border post coordinates and hours: Wikipedia "Lesotho-South Africa border" table.
-// "note" is shown in the Start point list. Old ids (maseru-bridge, ficksburg, sani-top)
-// are kept so trips saved before still open.
-// A trip can also start at a place in the app ("place:<id>") or at a point on the
-// map inside Lesotho ("pin:<lat>,<lng>"). See startPointFor() in [APP-24].
+// DATA: where a trip can start: the 14 border posts of Lesotho, listed by district.
+// Coordinates: Wikipedia "Lesotho-South Africa border" table. "note" is shown in the
+// Start point list (only for posts with a limit, e.g. 4x4 only).
+// Travellers already in Lesotho pick a point on the map instead ("pin:<lat>,<lng>").
+// The "town" entries and "place:<id>" starts are no longer offered, but are kept so
+// trips saved before still open. See startPointFor() in [APP-24].
 var START_POINTS = [
   { id: "maseru", group: "town", name: "Maseru (city)", lat: -29.31, lng: 27.48 },
   { id: "airport", group: "town", name: "Moshoeshoe I International Airport", lat: -29.4623, lng: 27.5525 },
-  { id: "maseru-bridge", group: "border", name: "Maseru Bridge border post", note: "open 24 hours", lat: -29.298, lng: 27.4546 },
-  { id: "ficksburg", group: "border", name: "Maputsoe Bridge border post (Ficksburg)", note: "open 24 hours", lat: -28.8839, lng: 27.8903 },
-  { id: "peka", group: "border", name: "Peka Bridge border post", note: "08:00–16:00", lat: -28.945, lng: 27.7344 },
-  { id: "caledonspoort", group: "border", name: "Caledonspoort border post", note: "06:00–22:00", lat: -28.6948, lng: 28.2339 },
-  { id: "monantsa", group: "border", name: "Monantsa Pass border post", note: "08:00–16:00", lat: -28.5902, lng: 28.6826 },
-  { id: "sani-top", group: "border", name: "Sani Pass border post", note: "4×4 only, 06:00–18:00", lat: -29.5847, lng: 29.2863 },
-  { id: "ngoangoana", group: "border", name: "Ngoangoana Gate (Bushman's Nek)", note: "on foot or horseback only", lat: -29.8849, lng: 29.1532 },
-  { id: "ramatseliso", group: "border", name: "Ramatšeliso's Gate border post", note: "08:00–16:00", lat: -30.0502, lng: 28.9339 },
-  { id: "qachas-nek", group: "border", name: "Qacha's Nek border post", note: "06:00–22:00", lat: -30.1297, lng: 28.6856 },
-  { id: "ongeluksnek", group: "border", name: "Ongeluksnek border post", note: "4×4 only, 08:00–16:00", lat: -30.3383, lng: 28.2519 },
-  { id: "tele", group: "border", name: "Tele Bridge border post", note: "06:00–22:00", lat: -30.4319, lng: 27.5673 },
-  { id: "makhaleng", group: "border", name: "Makhaleng Bridge border post", note: "08:00–16:00", lat: -30.1641, lng: 27.3996 },
-  { id: "sephapho", group: "border", name: "Sephapho's Gate border post", note: "08:00–16:00", lat: -29.9476, lng: 27.1993 },
-  { id: "van-rooyens", group: "border", name: "Van Rooyen's Gate border post", note: "06:00–22:00", lat: -29.756, lng: 27.1091 },
+  { id: "maseru-bridge", group: "border", district: "Maseru", name: "Maseru Bridge border post", lat: -29.298, lng: 27.4546 },
+  { id: "ficksburg", group: "border", district: "Leribe", name: "Maputsoe Bridge border post (Ficksburg)", lat: -28.8839, lng: 27.8903 },
+  { id: "peka", group: "border", district: "Leribe", name: "Peka Bridge border post", lat: -28.945, lng: 27.7344 },
+  { id: "caledonspoort", group: "border", district: "Butha-Buthe", name: "Caledonspoort border post", lat: -28.6948, lng: 28.2339 },
+  { id: "monantsa", group: "border", district: "Butha-Buthe", name: "Monantsa Pass border post", lat: -28.5902, lng: 28.6826 },
+  { id: "sani-top", group: "border", district: "Mokhotlong", name: "Sani Pass border post", note: "4×4 only", lat: -29.5847, lng: 29.2863 },
+  { id: "ngoangoana", group: "border", district: "Qacha's Nek", name: "Ngoangoana Gate (Bushman's Nek)", note: "on foot or horseback only", lat: -29.8849, lng: 29.1532 },
+  { id: "ramatseliso", group: "border", district: "Qacha's Nek", name: "Ramatšeliso's Gate border post", lat: -30.0502, lng: 28.9339 },
+  { id: "qachas-nek", group: "border", district: "Qacha's Nek", name: "Qacha's Nek border post", lat: -30.1297, lng: 28.6856 },
+  { id: "ongeluksnek", group: "border", district: "Quthing", name: "Ongeluksnek border post", note: "4×4 only", lat: -30.3383, lng: 28.2519 },
+  { id: "tele", group: "border", district: "Quthing", name: "Tele Bridge border post", lat: -30.4319, lng: 27.5673 },
+  { id: "makhaleng", group: "border", district: "Mohale's Hoek", name: "Makhaleng Bridge border post", lat: -30.1641, lng: 27.3996 },
+  { id: "sephapho", group: "border", district: "Mafeteng", name: "Sephapho's Gate border post", lat: -29.9476, lng: 27.1993 },
+  { id: "van-rooyens", group: "border", district: "Mafeteng", name: "Van Rooyen's Gate border post", lat: -29.756, lng: 27.1091 },
 ];
 
 // DATA: types of places to stay (Lodge, Guesthouse, Hotel, ...).
@@ -2317,25 +2317,69 @@ var MAX_PHOTOS = 6;
 // SETTING: where photos are stored in Supabase.
 var PHOTO_BUCKET = "place-photos";
 
-// FUNCTION: makes a photo smaller before uploading (saves mobile data).
+// SETTINGS: photo size and quality.
+var PHOTO_MAX_SIDE = 2048; // longest side in pixels after resizing (sharp on big screens)
+var PHOTO_QUALITY = 0.9; // JPEG quality (0.9 = very good, files about 400-700 KB)
+var PHOTO_SMALL_SIDE = 1000; // photos smaller than this look blurry, so we warn
+var PHOTO_KEEP_BYTES = 1.5e6; // a JPEG already small enough is uploaded as it is
+
+// FUNCTION: draws a picture onto a new canvas at the given size, with smooth scaling.
+function drawScaled(source, width, height) {
+  let canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  let ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(source, 0, 0, width, height);
+  return canvas;
+}
+
+// FUNCTION: gets a photo ready for uploading, keeping it as sharp as possible.
+// 1. Turns the photo the right way up (phone photos are often stored sideways).
+// 2. A JPEG that is already small enough is uploaded as it is (no quality lost).
+// 3. Big photos are halved step by step, then scaled to 2048 px. One big jump
+//    makes photos look blurry or jagged.
+// 4. Saved as JPEG at 90% quality (was 1600 px at 82%).
+// Gives back { blob, small } where "small" means the photo is too small to look sharp.
 async function shrinkPhoto(file) {
-  let b = await createImageBitmap(file),
-    m = 1600,
-    k = Math.min(1, m / Math.max(b.width, b.height)),
-    c = document.createElement("canvas");
-  c.width = Math.round(b.width * k);
-  c.height = Math.round(b.height * k);
-  c.getContext("2d").drawImage(b, 0, 0, c.width, c.height);
+  let b;
+  try {
+    b = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    b = await createImageBitmap(file);
+  }
+  let longest = Math.max(b.width, b.height),
+    small = longest < PHOTO_SMALL_SIDE;
+  if (file.type === "image/jpeg" && longest <= PHOTO_MAX_SIDE && file.size <= PHOTO_KEEP_BYTES) {
+    b.close && b.close();
+    return { blob: file, small };
+  }
+  let k = Math.min(1, PHOTO_MAX_SIDE / longest),
+    targetW = Math.round(b.width * k),
+    targetH = Math.round(b.height * k),
+    current = b,
+    w = b.width,
+    h = b.height;
+  while (w / 2 >= targetW && h / 2 >= targetH) {
+    w = Math.round(w / 2);
+    h = Math.round(h / 2);
+    current = drawScaled(current, w, h);
+  }
+  let c = drawScaled(current, targetW, targetH);
   b.close && b.close();
-  return await new Promise((r, j) =>
-    c.toBlob((x) => (x ? r(x) : j(Error("Could not read that image."))), "image/jpeg", 0.82),
+  let blob = await new Promise((r, j) =>
+    c.toBlob((x) => (x ? r(x) : j(Error("Could not read that image."))), "image/jpeg", PHOTO_QUALITY),
   );
+  return { blob, small };
 }
 
 // PART: photo uploader (add, remove, choose cover photo).
 function PhotoUploader({ value = [], onChange }) {
   let [n, r] = (0, React.useState)(0),
     [i, a] = (0, React.useState)(null),
+    // Note shown when a photo is too small to look sharp (it is still added).
+    [smallNote, setSmallNote] = (0, React.useState)(null),
     o = (0, React.useRef)(value);
   o.current = value;
   let s = MAX_PHOTOS - value.length,
@@ -2344,6 +2388,7 @@ function PhotoUploader({ value = [], onChange }) {
       c.target.value = "";
       if (!l.length) return;
       a(null);
+      setSmallNote(null);
       let u = l.filter((e) => e.type.startsWith("image/"));
       if (u.length < l.length) a("Only image files can be added.");
       if (u.length > s) {
@@ -2357,8 +2402,13 @@ function PhotoUploader({ value = [], onChange }) {
       r(u.length);
       for (let e of u) {
         try {
-          let n = await shrinkPhoto(e),
-            i = `${f}/${crypto.randomUUID()}.jpg`,
+          let { blob: n, small } = await shrinkPhoto(e),
+            i = `${f}/${crypto.randomUUID()}.jpg`;
+          small &&
+            setSmallNote(
+              `${e.name} is quite small, so it may look blurry. For sharp photos use the original from the camera (not one sent through WhatsApp or downloaded from Facebook).`,
+            );
+          let
             { error } = await window.__sb.storage
               .from(PHOTO_BUCKET)
               .upload(i, n, { contentType: "image/jpeg", upsert: false });
@@ -2400,6 +2450,11 @@ function PhotoUploader({ value = [], onChange }) {
           role: "alert",
           className: "mb-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800",
           children: i,
+        }),
+      smallNote &&
+        (0, JSX.jsx)("p", {
+          className: "mb-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900",
+          children: smallNote,
         }),
       (0, JSX.jsxs)("div", {
         className: "grid grid-cols-3 gap-2",
@@ -2482,7 +2537,8 @@ function PhotoUploader({ value = [], onChange }) {
       }),
       (0, JSX.jsx)("p", {
         className: "mt-1.5 text-xs text-muted",
-        children: "Up to 6 photos. The first one is the cover picture travellers see first.",
+        children:
+          "Up to 6 photos. The first one is the cover picture travellers see first. Use wide (landscape) photos at least 1600 px across for the best quality.",
       }),
     ],
   });
@@ -2505,7 +2561,9 @@ function CoverPhoto({ place, className }) {
 // PART: photo gallery (big photo + small ones).
 function PhotoGallery({ place }) {
   let t = place.photos || [],
-    [n, r] = (0, React.useState)(0);
+    [n, r] = (0, React.useState)(0),
+    // true = the photo is open full size.
+    [full, setFull] = (0, React.useState)(false);
   if (!t.length)
     return (0, JSX.jsx)("div", {
       className: "overflow-hidden rounded-xl",
@@ -2515,14 +2573,28 @@ function PhotoGallery({ place }) {
   return (0, JSX.jsxs)("div", {
     className: "flex flex-col gap-2",
     children: [
-      (0, JSX.jsx)("div", {
-        className: "overflow-hidden rounded-xl bg-gray-100",
-        children: (0, JSX.jsx)("img", {
-          src: t[i],
-          alt: `${place.name}, photo ${i + 1} of ${t.length}`,
-          className: "block h-56 w-full object-cover",
-        }),
+      (0, JSX.jsxs)("button", {
+        type: "button",
+        onClick: () => setFull(true),
+        className: "dte-gallery-main",
+        "aria-label": `View photo ${i + 1} of ${t.length} full size`,
+        children: [
+          (0, JSX.jsx)("img", {
+            src: t[i],
+            alt: `${place.name}, photo ${i + 1} of ${t.length}`,
+            decoding: "async",
+          }),
+          (0, JSX.jsx)("span", { className: "dte-gallery-zoom", children: "View full size" }),
+        ],
       }),
+      full &&
+        (0, JSX.jsx)(PhotoViewer, {
+          photos: t,
+          index: i,
+          name: place.name,
+          onIndex: r,
+          onClose: () => setFull(false),
+        }),
       t.length > 1 &&
         (0, JSX.jsx)("div", {
           className: "flex gap-2 overflow-x-auto",
@@ -2547,6 +2619,62 @@ function PhotoGallery({ place }) {
         }),
     ],
   });
+}
+
+// PART: full-size photo viewer (dark screen, arrows and Escape to close).
+// Shows the photo at its real size, so travellers see the full quality.
+function PhotoViewer({ photos, index, name, onIndex, onClose }) {
+  let count = photos.length,
+    go = (step) => onIndex((index + step + count) % count);
+  (0, React.useEffect)(() => {
+    let key = (e) => {
+      e.key === "Escape" && (e.stopPropagation(), onClose());
+      e.key === "ArrowRight" && count > 1 && go(1);
+      e.key === "ArrowLeft" && count > 1 && go(-1);
+    };
+    document.addEventListener("keydown", key, true);
+    return () => document.removeEventListener("keydown", key, true);
+  });
+  return ReactDOM.createPortal(
+    (0, JSX.jsxs)("div", {
+      className: "dte-viewer",
+      role: "dialog",
+      "aria-modal": "true",
+      "aria-label": `${name} photos`,
+      onClick: (e) => e.target === e.currentTarget && onClose(),
+      children: [
+        (0, JSX.jsx)("img", { src: photos[index], alt: `${name}, photo ${index + 1} of ${count}` }),
+        (0, JSX.jsx)("button", {
+          type: "button",
+          className: "dte-viewer-close",
+          onClick: onClose,
+          "aria-label": "Close",
+          children: "×",
+        }),
+        count > 1 &&
+          (0, JSX.jsx)("button", {
+            type: "button",
+            className: "dte-viewer-arrow is-left",
+            onClick: () => go(-1),
+            "aria-label": "Previous photo",
+            children: "‹",
+          }),
+        count > 1 &&
+          (0, JSX.jsx)("button", {
+            type: "button",
+            className: "dte-viewer-arrow is-right",
+            onClick: () => go(1),
+            "aria-label": "Next photo",
+            children: "›",
+          }),
+        (0, JSX.jsxs)("span", {
+          className: "dte-viewer-count",
+          children: [index + 1, " / ", count],
+        }),
+      ],
+    }),
+    document.body,
+  );
 }
 
 // PART: a place's picture (photo, or a drawing if there is no photo).
@@ -3060,16 +3188,17 @@ function nextTileServer(current) {
 // SETTING: map styles (Standard, Terrain, Satellite).
 var MAP_STYLES = {
   standard: { label: "Standard" },
+  // Terrain used to come from OpenTopoMap, a volunteer server that was very slow.
+  // Esri's topographic map (hills shading, roads, place names) comes from a fast CDN.
   terrain: {
     label: "Terrain",
-    url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
-    subdomains: "abc",
+    url: "https://services.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
     maxNativeZoom: 17,
-    attribution: `Map data ${OSM_ATTRIBUTION}, SRTM | Style &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)`,
+    attribution: "Tiles &copy; Esri, HERE, Garmin, FAO, NOAA, USGS, OpenStreetMap contributors",
   },
   satellite: {
     label: "Satellite",
-    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    url: "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
     maxNativeZoom: 17,
     attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics",
   },
@@ -4776,7 +4905,7 @@ function AddToTripButton({ placeId, compact = false }) {
         actions.saveTrip(
           {
             name: "My Lesotho trip",
-            startId: "maseru",
+            startId: "maseru-bridge",
             days: 2,
             dailyLimitMin: 480,
             ordering: "auto",
@@ -4889,7 +5018,7 @@ function AddToTripButton({ placeId, compact = false }) {
                         actions.saveTrip(
                           {
                             name: k.trim() || "My Lesotho trip",
-                            startId: "maseru",
+                            startId: "maseru-bridge",
                             days: 2,
                             dailyLimitMin: 480,
                             ordering: "auto",
@@ -5709,7 +5838,9 @@ function BaseTileLayer({ style = "standard", onStyleFailed, onLoading }) {
       maxZoom: 19,
       maxNativeZoom: s.maxNativeZoom || s.maxZoom || 19,
       subdomains: s.subdomains || "abc",
-      detectRetina: isHighDpiScreen(),
+      // Sharp screens get extra-sharp tiles only on the Standard map. On Terrain and
+      // Satellite this would load 4 times as many (big) pictures and feel slow.
+      detectRetina: !o && isHighDpiScreen(),
       keepBuffer: 2,
       updateWhenZooming: false,
       referrerPolicy: "strict-origin-when-cross-origin",
@@ -5983,6 +6114,9 @@ function MapView({
                     role: "radio",
                     "aria-checked": g === e,
                     onClick: () => y(e),
+                    // Starts loading that style's pictures as soon as the mouse is on the button.
+                    onMouseEnter: () => prefetchMapTiles(e),
+                    onFocus: () => prefetchMapTiles(e),
                     className: `px-3 py-2 ${g === e ? "bg-navy text-white" : "text-gray-700 hover:bg-soft"}`,
                     children: t.label,
                   },
@@ -6193,10 +6327,10 @@ function MapPage() {
    [APP-24] TRAVELLER: ITINERARY BUILDER
    ============================================================================================ */
 
-// FUNCTION: starting values for a new trip (2 days, 8 hours a day, from Maseru).
+// FUNCTION: starting values for a new trip (2 days, 8 hours a day, from Maseru Bridge).
 var newTrip = () => ({
   name: "New trip",
-  startId: "maseru",
+  startId: "maseru-bridge",
   startDate: "",
   days: 2,
   dailyLimitMin: 480,
@@ -6861,50 +6995,49 @@ function TripEditor({ trip, onSaved }) {
   });
 }
 
-// PART: the Start point list: towns, all border posts, places in the app, or a map point.
+// PART: the Start point list: the border posts grouped by district, or a point on the
+// map for travellers who are already in Lesotho.
 function StartPointSelect({ value, onChange, onPickOnMap }) {
-  let { attractions, stays } = useStore(),
+  let { byId } = useStore(),
     current = String(value || ""),
-    shown = current.startsWith("pin:") ? "__pin__" : current,
-    byName = (a, b) => a.name.localeCompare(b.name),
-    group = (label, items) =>
-      (0, JSX.jsx)(
-        "optgroup",
-        {
-          label,
-          children: items.map((e) =>
-            (0, JSX.jsx)("option", { value: e.value, children: e.label }, e.value),
-          ),
-        },
-        label,
-      );
+    isPin = current.startsWith("pin:"),
+    isBorder = START_POINTS.some((e) => e.group === "border" && e.id === current),
+    // A trip saved before (e.g. "Maseru (city)" or a lodge) keeps showing its old start.
+    oldStart = !isPin && !isBorder && current ? startPointFor(current, byId) : null,
+    districts = [...new Set(START_POINTS.filter((e) => e.group === "border").map((e) => e.district))].sort();
   return (0, JSX.jsxs)("select", {
     className: INPUT_CLASS,
-    value: shown,
+    value: isPin ? "__pin__" : current,
     onChange: (e) => (e.target.value === "__pin__" ? onPickOnMap() : onChange(e.target.value)),
     children: [
-      group(
-        "Towns and airport",
-        START_POINTS.filter((e) => e.group === "town").map((e) => ({ value: e.id, label: e.name })),
+      oldStart &&
+        (0, JSX.jsx)("optgroup", {
+          label: "Saved start",
+          children: (0, JSX.jsx)("option", { value: current, children: oldStart.name }),
+        }, "old"),
+      ...districts.map((district) =>
+        (0, JSX.jsx)(
+          "optgroup",
+          {
+            label: `${district} district`,
+            children: START_POINTS.filter((e) => e.group === "border" && e.district === district).map((e) =>
+              (0, JSX.jsx)(
+                "option",
+                { value: e.id, children: e.note ? `${e.name} (${e.note})` : e.name },
+                e.id,
+              ),
+            ),
+          },
+          district,
+        ),
       ),
-      group(
-        "Border posts",
-        START_POINTS.filter((e) => e.group === "border").map((e) => ({
-          value: e.id,
-          label: e.note ? `${e.name} (${e.note})` : e.name,
-        })),
-      ),
-      group(
-        "Already in Lesotho: places to stay",
-        [...stays].sort(byName).map((e) => ({ value: `place:${e.id}`, label: `${e.name} · ${e.district}` })),
-      ),
-      group(
-        "Already in Lesotho: attractions",
-        [...attractions].sort(byName).map((e) => ({ value: `place:${e.id}`, label: `${e.name} · ${e.district}` })),
-      ),
-      group("Somewhere else in Lesotho", [
-        { value: "__pin__", label: shown === "__pin__" ? "My own point on the map ✓" : "Pick a point on the map…" },
-      ]),
+      (0, JSX.jsx)("optgroup", {
+        label: "Already in Lesotho",
+        children: (0, JSX.jsx)("option", {
+          value: "__pin__",
+          children: isPin ? "My own point on the map ✓" : "Pick my starting point on the map…",
+        }),
+      }, "pin"),
     ],
   });
 }

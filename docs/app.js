@@ -754,13 +754,23 @@ async function getCurrentSession() {
   }
   let { data } = await window.__sb.auth.getSession();
   if (!data.session) return null;
-  let t = unwrap(
-    await window.__sb
-      .from("profiles")
-      .select("role,status")
-      .eq("id", data.session.user.id)
-      .single(),
-  );
+  let quick = navigator.onLine === false ? readOfflineCopy(data.session.user.id) : null;
+  if (quick) return { id: data.session.user.id, email: data.session.user.email, role: quick.role || "traveller" };
+  let t;
+  try {
+    t = unwrap(
+      await window.__sb
+        .from("profiles")
+        .select("role,status")
+        .eq("id", data.session.user.id)
+        .single(),
+    );
+  } catch (err) {
+    // No internet: a traveller with an offline copy can still open their dashboard.
+    let copy = looksOffline(err) ? readOfflineCopy(data.session.user.id) : null;
+    if (copy) return { id: data.session.user.id, email: data.session.user.email, role: copy.role || "traveller" };
+    throw err;
+  }
   return t.status === "active"
     ? { id: data.session.user.id, email: data.session.user.email, role: t.role }
     : (await window.__sb.auth.signOut(), null);
@@ -1721,6 +1731,8 @@ function useDashboardData(session, loader) {
               return (l(err2.message, "err"), false);
             }
           }
+          if (looksOffline(err))
+            return (l("You are offline. This needs internet. Try again when you are connected.", "err"), false);
           return (l(err.message, "err"), false);
         }
       },
@@ -1735,10 +1747,56 @@ var StoreContext = (0, React.createContext)(null);
 // FUNCTION: any screen calls useStore() to get the data and actions.
 var useStore = () => (0, React.useContext)(StoreContext);
 
-// FUNCTION: loads the traveller's data.
+// SETTING: where the offline copy of a traveller's data is kept on the device.
+var offlineKey = (userId) => `dte_offline_${userId}`;
+
+// FUNCTION: true when an error looks like "no internet" (not a real server error).
+var looksOffline = (err) =>
+  (typeof navigator !== "undefined" && navigator.onLine === false) ||
+  /failed to fetch|networkerror|network request failed|load failed|fetch/i.test(String(err?.message || err));
+
+// FUNCTION: keeps a copy of the traveller's data on this device, so places, trips and
+// stay requests still open without internet (e.g. in the mountains).
+function saveOfflineCopy(session, data) {
+  if (LOCAL_MODE) return;
+  try {
+    localStorage.setItem(
+      offlineKey(session.id),
+      JSON.stringify({ savedAt: new Date().toISOString(), role: session.role, email: session.email, data }),
+    );
+  } catch {}
+}
+
+// FUNCTION: reads the offline copy (or null if there is none).
+function readOfflineCopy(userId) {
+  try {
+    return JSON.parse(localStorage.getItem(offlineKey(userId)) || "null");
+  } catch {
+    return null;
+  }
+}
+
+// FUNCTION: loads the traveller's data. With no internet it uses the offline copy
+// and marks the data with "offline" so the screens can say so.
 var loadTravellerStore = async (session) => {
-  let t = await loadTravellerData(session);
-  return (setStoredTravelTimes(t.travelTimes), t);
+  // The phone says there is no internet: use the copy at once (Supabase would first
+  // retry for several seconds).
+  let early = !LOCAL_MODE && navigator.onLine === false ? readOfflineCopy(session.id) : null;
+  if (early) {
+    setStoredTravelTimes(early.data.travelTimes || []);
+    return { ...early.data, offline: { savedAt: early.savedAt } };
+  }
+  try {
+    let t = await loadTravellerData(session);
+    setStoredTravelTimes(t.travelTimes);
+    saveOfflineCopy(session, t);
+    return t;
+  } catch (err) {
+    let copy = !LOCAL_MODE && looksOffline(err) ? readOfflineCopy(session.id) : null;
+    if (!copy) throw err;
+    setStoredTravelTimes(copy.data.travelTimes || []);
+    return { ...copy.data, offline: { savedAt: copy.savedAt } };
+  }
 };
 
 // PART: gives all traveller screens their data and buttons' actions
@@ -2035,6 +2093,8 @@ function Logo({ light = false, compact = false }) {
 
 // DATA: drawings of all the icons.
 var ICON_SHAPES = {
+  print: (0, JSX.jsx)("path", { d: "M7 9V3h10v6M7 18H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z" }),
+  download: (0, JSX.jsx)("path", { d: "M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" }),
   trash: (0, JSX.jsx)("path", { d: "M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3" }),
   home: (0, JSX.jsx)("path", { d: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" }),
   explore: (0, JSX.jsxs)(JSX.Fragment, {
@@ -2771,6 +2831,23 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, accountN
   // Lets parts like the "Add to trip" window open a page (see openPage()).
   let goToRef = (0, React.useRef)(goTo);
   goToRef.current = goTo;
+  // Online / offline: shows a bar when there is no internet, and reloads the data
+  // when the connection comes back after the offline copy was used.
+  let [online, setOnline] = (0, React.useState)(() => navigator.onLine !== false),
+    offlineCopy = data?.offline;
+  (0, React.useEffect)(() => {
+    let up = () => {
+        setOnline(true);
+        offlineCopy && reload();
+      },
+      down = () => setOnline(false);
+    window.addEventListener("online", up);
+    window.addEventListener("offline", down);
+    return () => {
+      window.removeEventListener("online", up);
+      window.removeEventListener("offline", down);
+    };
+  }, [offlineCopy, reload]);
   (0, React.useEffect)(() => {
     let open = (e) => pages[e.detail?.page] && goToRef.current(e.detail.page, e.detail.params || {});
     window.addEventListener("dte:open-page", open);
@@ -3097,6 +3174,19 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, accountN
                 }),
               ],
             }),
+          (!online || offlineCopy) &&
+            (0, JSX.jsxs)("div", {
+              role: "status",
+              className: "dte-offline-bar mx-auto max-w-6xl",
+              children: [
+                (0, JSX.jsx)("b", { children: "You are offline." }),
+                " ",
+                offlineCopy
+                  ? `Showing the copy saved on this device on ${new Date(offlineCopy.savedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}. `
+                  : "Pages you already opened still work. ",
+                "Saving and stay requests need internet.",
+              ],
+            }),
           (0, JSX.jsx)("div", {
             className: "dte-page mx-auto max-w-6xl",
             children: (0, JSX.jsx)(
@@ -3241,15 +3331,15 @@ function tileXY(lat, lng, zoom) {
 var LESOTHO_BOUNDS = { north: -28.5, south: -30.7, west: 27, east: 29.5 };
 
 // FUNCTION: lists the map pictures that cover Lesotho.
-function lesothoTileUrls(style = "standard", zooms = [8, 9]) {
+function lesothoTileUrls(style = "standard", zooms = [8, 9], box = LESOTHO_BOUNDS) {
   let n =
       style !== "standard" && MAP_STYLES[style]
         ? MAP_STYLES[style]
         : BASE_TILE_SERVERS[firstTileServer()],
     r = [];
   for (let e of zooms) {
-    let t = tileXY(LESOTHO_BOUNDS.north, LESOTHO_BOUNDS.west, e),
-      i = tileXY(LESOTHO_BOUNDS.south, LESOTHO_BOUNDS.east, e);
+    let t = tileXY(box.north, box.west, e),
+      i = tileXY(box.south, box.east, e);
     for (let a = t.x; a <= i.x; a++)
       for (let o = t.y; o <= i.y; o++)
         r.push(
@@ -5212,6 +5302,7 @@ function PlaceDetails({ place, onSelect }) {
             ". This place needs a 4x4.",
           ],
         }),
+
       (0, JSX.jsx)("div", {
         className: "flex flex-col gap-2",
         children: c
@@ -6427,11 +6518,25 @@ function TripEditor({ trip, onSaved }) {
     // Start point picked on the map (open = the map window is showing).
     [pinOpen, setPinOpen] = (0, React.useState)(false),
     [pinValue, setPinValue] = (0, React.useState)(null),
-    [pinMsg, setPinMsg] = (0, React.useState)("");
+    [pinMsg, setPinMsg] = (0, React.useState)(""),
+    // Print sheet and "save for offline" progress.
+    [printing, setPrinting] = (0, React.useState)(false),
+    [offlineSave, setOfflineSave] = (0, React.useState)(() => ({ status: "idle", savedAt: readTripOfflineMark(trip.id) }));
   (0, React.useEffect)(() => {
     l(trip);
     v(false);
   }, [trip]);
+  // Opens the browser's print window once the print sheet is on the page.
+  (0, React.useEffect)(() => {
+    if (!printing) return;
+    let done = () => setPrinting(false);
+    window.addEventListener("afterprint", done);
+    let t = setTimeout(() => window.print(), 50);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("afterprint", done);
+    };
+  }, [printing]);
   // A trip that was never saved (no id yet) can always be saved.
   let y = !trip.id || JSON.stringify(c) !== JSON.stringify(trip),
     b = (e, t) => l((n) => ({ ...n, [e]: t })),
@@ -6567,6 +6672,44 @@ function TripEditor({ trip, onSaved }) {
                     })),
             ],
           }),
+          // Print and offline buttons (work on the plan as it is shown now).
+          te.length > 0 &&
+            (0, JSX.jsxs)("div", {
+              className: "dte-trip-tools",
+              children: [
+                (0, JSX.jsxs)("button", {
+                  type: "button",
+                  className: "dte-tool-btn",
+                  onClick: () => setPrinting(true),
+                  children: [(0, JSX.jsx)(Icon, { name: "print", size: 17 }), "Print / PDF"],
+                }),
+                trip.id &&
+                  (0, JSX.jsxs)("button", {
+                    type: "button",
+                    className: `dte-tool-btn ${offlineSave.savedAt && offlineSave.status !== "saving" ? "is-done" : ""}`,
+                    disabled: offlineSave.status === "saving",
+                    title: "Keeps the map and photos of this trip on this device",
+                    onClick: async () => {
+                      setOfflineSave({ status: "saving", progress: 0 });
+                      let savedAt = await saveTripForOffline({
+                        tripId: trip.id,
+                        start: x,
+                        places: [...te, ...ne.days.map((d) => d.stay?.place).filter(Boolean)],
+                        onProgress: (progress) => setOfflineSave({ status: "saving", progress }),
+                      });
+                      setOfflineSave({ status: "idle", savedAt });
+                    },
+                    children: [
+                      (0, JSX.jsx)(Icon, { name: "download", size: 17 }),
+                      offlineSave.status === "saving"
+                        ? `Saving… ${offlineSave.progress || 0}%`
+                        : offlineSave.savedAt
+                          ? "Saved for offline ✓"
+                          : "Save for offline",
+                    ],
+                  }),
+              ],
+            }),
           (0, JSX.jsxs)("div", {
             className: "grid gap-3 sm:grid-cols-2 lg:grid-cols-4",
             children: [
@@ -7038,8 +7181,196 @@ function TripEditor({ trip, onSaved }) {
             onCancel: () => setPinOpen(false),
           }),
         }),
+      printing &&
+        (0, JSX.jsx)(TripPrintSheet, { trip: c, plan: ne, start: x, bookings: data.bookings, approx: C }),
     ],
   });
+}
+
+/* ----- Print and offline for a trip ------------------------------------------------ */
+
+// FUNCTION: the booking status of a stay for a trip ("Booked ✓", "Requested", or "").
+function stayStatusText(bookings, stayId) {
+  let list = (bookings || []).filter((b) => b.stayId === stayId && b.status !== "cancelled" && b.status !== "rejected");
+  return list.some((b) => b.status === "confirmed") ? "Booked ✓" : list.length ? "Requested (waiting)" : "";
+}
+
+// PART: the printable trip plan. Only visible when printing (see .dte-print-sheet in
+// style.css). "Save as PDF" in the print window turns it into a PDF.
+function TripPrintSheet({ trip, plan, start, bookings, approx = "" }) {
+  let places = plan.days.flatMap((d) => d.stops.map((s) => s.place)),
+    needs4x4 = places.filter((p) => String(p.access || "").startsWith("4x4"));
+  return ReactDOM.createPortal(
+    (0, JSX.jsxs)("div", {
+      className: "dte-print-sheet",
+      children: [
+        (0, JSX.jsx)("p", { className: "dte-print-brand", children: "Digital Tourism Enhancement for Lesotho" }),
+        (0, JSX.jsx)("h1", { children: trip.name }),
+        (0, JSX.jsxs)("p", {
+          className: "dte-print-meta",
+          children: [
+            "Start: ",
+            start.name,
+            " · ",
+            trip.days,
+            " day",
+            trip.days > 1 ? "s" : "",
+            trip.startDate ? ` · from ${formatTripDate(trip.startDate)}` : "",
+            " · up to ",
+            formatMinutes(trip.dailyLimitMin),
+            " a day",
+          ],
+        }),
+        (needs4x4.length > 0 || /4×4/.test(start.note || "")) &&
+          (0, JSX.jsxs)("p", {
+            className: "dte-print-warn",
+            children: [
+              "4×4: ",
+              [...(/4×4/.test(start.note || "") ? [start.name] : []), ...needs4x4.map((p) => p.name)].join(", "),
+              needs4x4.length + (/4×4/.test(start.note || "") ? 1 : 0) > 1
+                ? " need or advise a 4×4 vehicle."
+                : " needs or advises a 4×4 vehicle.",
+            ],
+          }),
+        plan.days.map((day) =>
+          (0, JSX.jsxs)(
+            "section",
+            {
+              className: "dte-print-day",
+              children: [
+                (0, JSX.jsxs)("h2", {
+                  children: [
+                    "Day ",
+                    day.day,
+                    trip.startDate ? ` – ${formatTripDate(addDays(trip.startDate, day.day - 1))}` : "",
+                    (0, JSX.jsxs)("span", {
+                      children: [formatMinutes(day.driveMin + day.visitMin), " of ", formatMinutes(trip.dailyLimitMin)],
+                    }),
+                  ],
+                }),
+                day.stops.length === 0 && (0, JSX.jsx)("p", { children: "Free day." }),
+                (0, JSX.jsx)("table", {
+                  children: (0, JSX.jsx)("tbody", {
+                    children: day.stops.flatMap((st, i) => [
+                      (0, JSX.jsxs)(
+                        "tr",
+                        {
+                          className: "is-drive",
+                          children: [
+                            (0, JSX.jsx)("td", { children: "Drive" }),
+                            (0, JSX.jsxs)("td", {
+                              children: [
+                                i === 0 && day.day === 1 ? `From ${start.name}` : "From the last stop",
+                                " · ",
+                                approx,
+                                formatMinutes(st.driveMin),
+                              ],
+                            }),
+                          ],
+                        },
+                        `d${i}`,
+                      ),
+                      (0, JSX.jsxs)(
+                        "tr",
+                        {
+                          children: [
+                            (0, JSX.jsx)("td", { children: "Visit" }),
+                            (0, JSX.jsxs)("td", {
+                              children: [
+                                (0, JSX.jsx)("b", { children: st.place.name }),
+                                ` · ${st.place.district} · ${formatMinutes(st.place.visitMin)}`,
+                                st.place.hours ? ` · open ${st.place.hours}` : "",
+                              ],
+                            }),
+                          ],
+                        },
+                        `v${i}`,
+                      ),
+                    ]),
+                  }),
+                }),
+                day.stay &&
+                  (0, JSX.jsxs)("p", {
+                    className: "dte-print-stay",
+                    children: [
+                      "Overnight: ",
+                      (0, JSX.jsx)("b", { children: day.stay.place.name }),
+                      ` (${approx}${formatMinutes(day.stay.driveMin)} drive)`,
+                      day.stay.place.phone ? ` · ${day.stay.place.phone}` : "",
+                      stayStatusText(bookings, day.stay.place.id) ? ` · ${stayStatusText(bookings, day.stay.place.id)}` : "",
+                    ],
+                  }),
+              ],
+            },
+            day.day,
+          ),
+        ),
+        plan.unscheduled.length > 0 &&
+          (0, JSX.jsxs)("p", {
+            className: "dte-print-warn",
+            children: ["Not planned (no time left): ", plan.unscheduled.map((p) => p.name).join(", ")],
+          }),
+        (0, JSX.jsxs)("p", {
+          className: "dte-print-foot",
+          children: [
+            "Printed ",
+            new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
+            ". Drive times are estimates; check road conditions before you travel. Emergency: 112.",
+          ],
+        }),
+      ],
+    }),
+    document.body,
+  );
+}
+
+// FUNCTION: when this trip was last saved for offline use (or null).
+function readTripOfflineMark(tripId) {
+  try {
+    return tripId ? localStorage.getItem(`dte_offline_trip_${tripId}`) : null;
+  } catch {
+    return null;
+  }
+}
+
+// FUNCTION: downloads what a trip needs without internet: the map pictures around the
+// route (zoom 8-11, at most 240), the photos of its places and the road route.
+// The service worker (sw.js) keeps them. Gives back the time it was saved.
+async function saveTripForOffline({ tripId, start, places, onProgress }) {
+  let points = [start, ...places],
+    pad = 0.15,
+    box = {
+      north: Math.max(...points.map((p) => p.lat)) + pad,
+      south: Math.min(...points.map((p) => p.lat)) - pad,
+      west: Math.min(...points.map((p) => p.lng)) - pad,
+      east: Math.max(...points.map((p) => p.lng)) + pad,
+    },
+    tiles = lesothoTileUrls("standard", [8, 9, 10, 11], box).slice(0, 240),
+    photos = [...new Set(places.flatMap((p) => p.photos || []))],
+    jobs = [
+      ...tiles.map((url) => () => fetch(url, { mode: "no-cors" })),
+      ...photos.map((url) => () => fetch(url, { mode: "no-cors" })),
+      () => getRoadRoute(points.map((p) => ({ lat: p.lat, lng: p.lng }))),
+    ],
+    done = 0;
+  // A few downloads at a time, so the phone and the map servers are not flooded.
+  let worker = async () => {
+    while (jobs.length) {
+      let job = jobs.shift();
+      try {
+        await job();
+      } catch {}
+      done += 1;
+      onProgress?.(Math.round((done / total) * 100));
+    }
+  };
+  let total = jobs.length;
+  await Promise.all(Array.from({ length: 4 }, worker));
+  let savedAt = new Date().toISOString();
+  try {
+    localStorage.setItem(`dte_offline_trip_${tripId}`, savedAt);
+  } catch {}
+  return savedAt;
 }
 
 // PART: the Start point list: the border posts grouped by district, or a point on the
@@ -10866,6 +11197,14 @@ function App() {
     : session.role === "provider"
       ? (0, JSX.jsx)(ProviderStore, { session, children: (0, JSX.jsx)(ProviderDashboard, { onLogout: handleLogout }) }, session.id)
       : (0, JSX.jsx)(TravellerStore, { session, children: (0, JSX.jsx)(TravellerDashboard, { onLogout: handleLogout }) }, session.id);
+}
+
+// START: offline support. The service worker (sw.js) keeps the app files, map pictures,
+// photos and weather on the device. It only works on https (e.g. GitHub Pages) or localhost.
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
 }
 
 // START: puts the app on the page (inside the "root" box in index.html).

@@ -2809,6 +2809,176 @@ function pageFromHash(pages, fallback) {
 // (logged-in users) on computers, phone menu at the bottom, loading screen and messages.
 // "accountNav" lists pages that go in the account menu (under the name button)
 // instead of the top menu.
+/* ----- "Install app" (PWA install) --------------------------------------------------------
+   Chrome/Edge (Android and computers) send "beforeinstallprompt" once the site passes the
+   install checks (manifest + icon + https + service worker). We keep that event and show
+   our own Install button, which opens the browser's real install window.
+   iPhone/iPad never send it (Apple does not allow it), so there the button shows the two
+   Safari steps instead. When the app is already installed, nothing is shown. */
+
+// DATA: install state shared by the whole app.
+var installState = { prompt: null, installed: false, listeners: new Set() };
+var installChanged = () => installState.listeners.forEach((f) => f());
+
+// FUNCTION: is the app already running as an installed app?
+var isInstalledApp = () => {
+  try {
+    return window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  } catch {
+    return false;
+  }
+};
+
+// FUNCTION: is this an iPhone or iPad (which install from Safari's Share menu)?
+var isAppleMobile = () =>
+  /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault(); // stop Chrome's own mini pop-up; our button is used instead
+  installState.prompt = e;
+  installChanged();
+});
+window.addEventListener("appinstalled", () => {
+  installState.installed = true;
+  installState.prompt = null;
+  installChanged();
+});
+
+// SETTING: "Not now" hides the banner for 14 days.
+var INSTALL_DISMISS_KEY = "dte_install_dismissed";
+
+// FUNCTION (hook): can the app be installed here, and how?
+function useInstall() {
+  let [, redraw] = (0, React.useState)(0);
+  (0, React.useEffect)(() => {
+    let f = () => redraw((n) => n + 1);
+    installState.listeners.add(f);
+    return () => installState.listeners.delete(f);
+  }, []);
+  let canPrompt = !!installState.prompt,
+    apple = isAppleMobile(),
+    show = !installState.installed && !isInstalledApp() && (canPrompt || apple);
+  return {
+    show,
+    apple: apple && !canPrompt,
+    // Opens the browser's install window. Gives "accepted", "dismissed" or "apple".
+    install: async () => {
+      let e = installState.prompt;
+      if (!e) return "apple";
+      e.prompt();
+      let choice = await e.userChoice.catch(() => ({ outcome: "dismissed" }));
+      installState.prompt = null; // the browser allows each prompt only once
+      choice.outcome === "accepted" && (installState.installed = true);
+      installChanged();
+      return choice.outcome;
+    },
+  };
+}
+
+// PART: how to install on iPhone / iPad (Safari).
+function AppleInstallSteps({ onDone }) {
+  let inSafari = /safari/i.test(navigator.userAgent) && !/crios|fxios|edgios/i.test(navigator.userAgent);
+  return (0, JSX.jsxs)("div", {
+    className: "flex flex-col gap-3 text-[15px]",
+    children: [
+      !inSafari &&
+        (0, JSX.jsx)("p", {
+          className: "rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900",
+          children: "On iPhone, apps can only be added from Safari. Open this page in Safari first.",
+        }),
+      (0, JSX.jsxs)("ol", {
+        className: "dte-install-steps",
+        children: [
+          (0, JSX.jsxs)("li", { children: ["Tap the ", (0, JSX.jsx)("b", { children: "Share" }), " button ", (0, JSX.jsx)("span", { className: "dte-share-glyph", "aria-hidden": "true", children: "⬆︎" }), " at the bottom of Safari."] }),
+          (0, JSX.jsxs)("li", { children: ["Scroll down and tap ", (0, JSX.jsx)("b", { children: "Add to Home Screen" }), "."] }),
+          (0, JSX.jsxs)("li", { children: ["Tap ", (0, JSX.jsx)("b", { children: "Add" }), ". The app appears on your home screen."] }),
+        ],
+      }),
+      (0, JSX.jsx)("div", { className: "flex justify-end", children: (0, JSX.jsx)(Button, { onClick: onDone, children: "Got it" }) }),
+    ],
+  });
+}
+
+// PART: "Install app" button (desktop top bar for visitors, side menu when logged in).
+function InstallButton({ className = "dte-btn-outline" }) {
+  let { show, apple, install } = useInstall(),
+    [steps, setSteps] = (0, React.useState)(false);
+  if (!show) return null;
+  return (0, JSX.jsxs)(JSX.Fragment, {
+    children: [
+      (0, JSX.jsxs)("button", {
+        type: "button",
+        className: `${className} dte-install-btn`,
+        onClick: async () => (apple ? setSteps(true) : (await install()) === "apple" && setSteps(true)),
+        children: [(0, JSX.jsx)(Icon, { name: "download", size: 18 }), "Install app"],
+      }),
+      steps &&
+        (0, JSX.jsx)(Modal, {
+          title: "Install on iPhone or iPad",
+          onClose: () => setSteps(false),
+          children: (0, JSX.jsx)(AppleInstallSteps, { onDone: () => setSteps(false) }),
+        }),
+    ],
+  });
+}
+
+// PART: install banner at the top of the page (phones and computers). "Not now" hides it
+// for 14 days.
+function InstallBanner() {
+  let { show, apple, install } = useInstall(),
+    [hidden, setHidden] = (0, React.useState)(() => {
+      try {
+        return Date.now() - Number(localStorage.getItem(INSTALL_DISMISS_KEY) || 0) < 12096e5;
+      } catch {
+        return false;
+      }
+    }),
+    [steps, setSteps] = (0, React.useState)(false);
+  if (!show || hidden) return null;
+  let notNow = () => {
+    try {
+      localStorage.setItem(INSTALL_DISMISS_KEY, String(Date.now()));
+    } catch {}
+    setHidden(true);
+  };
+  return (0, JSX.jsxs)("div", {
+    className: "dte-install-banner mx-auto max-w-6xl",
+    role: "region",
+    "aria-label": "Install the app",
+    children: [
+      (0, JSX.jsx)("img", { src: "./icon.svg", alt: "", className: "dte-install-icon" }),
+      (0, JSX.jsxs)("div", {
+        className: "min-w-0 flex-1",
+        children: [
+          (0, JSX.jsx)("p", { className: "font-semibold text-ink", children: "Install Lesotho Tourism" }),
+          (0, JSX.jsx)("p", {
+            className: "text-sm text-muted",
+            children: "Add it to your home screen. It opens like an app and your saved trips work offline.",
+          }),
+        ],
+      }),
+      (0, JSX.jsxs)("div", {
+        className: "flex shrink-0 items-center gap-2",
+        children: [
+          (0, JSX.jsx)("button", { type: "button", className: "dte-install-later", onClick: notNow, children: "Not now" }),
+          (0, JSX.jsx)("button", {
+            type: "button",
+            className: "dte-btn-green",
+            onClick: async () => (apple ? setSteps(true) : (await install()) === "apple" && setSteps(true)),
+            children: "Install",
+          }),
+        ],
+      }),
+      steps &&
+        (0, JSX.jsx)(Modal, {
+          title: "Install on iPhone or iPad",
+          onClose: () => setSteps(false),
+          children: (0, JSX.jsx)(AppleInstallSteps, { onDone: () => setSteps(false) }),
+        }),
+    ],
+  });
+}
+
 function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, accountNav = [], guest = false, onLogin, onRegister }) {
   let { data, error, toast, reload } = store,
     firstPage = nav[0][0],
@@ -3004,6 +3174,7 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, accountN
         (0, JSX.jsxs)("div", {
           className: "dte-side-user",
           children: [
+            (0, JSX.jsx)(InstallButton, { className: "dte-sidenav-link" }),
             (0, JSX.jsxs)("button", {
               type: "button",
               onClick: () => goTo("profile"),
@@ -3078,6 +3249,7 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, accountN
               className: "dte-topbar-right",
               children: guest
                 ? [
+                    (0, JSX.jsx)(InstallButton, {}, "install"),
                     (0, JSX.jsx)("button", {
                       type: "button",
                       onClick: onLogin,
@@ -3193,6 +3365,7 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, accountN
                 }),
               ],
             }),
+          (0, JSX.jsx)(InstallBanner, {}),
           (!online || offlineCopy) &&
             (0, JSX.jsxs)("div", {
               role: "status",

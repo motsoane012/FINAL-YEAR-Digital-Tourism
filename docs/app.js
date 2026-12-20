@@ -758,12 +758,14 @@ async function getCurrentSession() {
   if (quick) return { id: data.session.user.id, email: data.session.user.email, role: quick.role || "traveller" };
   let t;
   try {
-    t = unwrap(
-      await window.__sb
-        .from("profiles")
-        .select("role,status")
-        .eq("id", data.session.user.id)
-        .single(),
+    t = await withFreshLogin(async () =>
+      unwrap(
+        await window.__sb
+          .from("profiles")
+          .select("role,status")
+          .eq("id", data.session.user.id)
+          .single(),
+      ),
     );
   } catch (err) {
     // No internet: a traveller with an offline copy can still open their dashboard.
@@ -1687,6 +1689,23 @@ var JSX = o((e, t) => {
    [APP-11] DATA FOR EACH ROLE (traveller, provider, admin)
    ============================================================================================ */
 
+// FUNCTION: true when Supabase says the login token ran out (tokens last about an hour;
+// a phone or laptop that was asleep may not have renewed it in time).
+var isExpiredLogin = (err) => /jwt expired|invalid jwt|token is expired/i.test(String(err?.message || err));
+
+// FUNCTION: runs a database job. If the login token ran out, it renews the token once
+// and runs the job again, so the user does not see "JWT expired".
+async function withFreshLogin(job) {
+  try {
+    return await job();
+  } catch (err) {
+    if (LOCAL_MODE || !isExpiredLogin(err)) throw err;
+    let { error } = await window.__sb.auth.refreshSession();
+    if (error) throw Error("Your login has run out. Please log in again.");
+    return await job();
+  }
+}
+
 // FUNCTION: loads a dashboard's data and shows messages (toasts) after actions.
 function useDashboardData(session, loader) {
   let [n, r] = (0, React.useState)(null),
@@ -1694,7 +1713,7 @@ function useDashboardData(session, loader) {
     [o, s] = (0, React.useState)(null),
     c = (0, React.useCallback)(async () => {
       try {
-        r(await loader(session));
+        r(await withFreshLogin(() => loader(session)));
         a(null);
       } catch (e) {
         a(e.message);

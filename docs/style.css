@@ -51,6 +51,17 @@
 .pl-5 {
   padding-left: 1.25rem;
 }
+.h-5 {
+  height: 1.25rem;
+}
+.gap-0\.5 {
+  gap: 0.125rem;
+}
+@media (width>=40rem) {
+  .sm\:items-end {
+    align-items: flex-end;
+  }
+}
 
 /* ========================================================================================
    [CSS-LAYOUT] Top menu bar (guests), side menu (logged in), opening/closing pop-ups and larger buttons (added by hand).
@@ -511,6 +522,147 @@ button.w-10 {
   }
 }
 
+/* ---- Trip tools: Print / PDF and Save for offline ---- */
+.dte-trip-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.dte-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0 0.95rem;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-navy);
+  transition: background-color 0.18s;
+}
+.dte-tool-btn:hover {
+  background: var(--color-soft);
+}
+.dte-tool-btn:disabled {
+  cursor: progress;
+  opacity: 0.75;
+}
+.dte-tool-btn.is-done {
+  border-color: #bbe3cb;
+  background: var(--color-mint);
+  color: var(--color-brand-dark);
+}
+
+/* ---- Offline bar (top of the page when there is no internet) ---- */
+.dte-offline-bar {
+  margin-bottom: 1rem;
+  border: 1px solid #fcd34d;
+  border-radius: 0.75rem;
+  background: var(--color-amber-50);
+  padding: 0.7rem 1rem;
+  font-size: 14px;
+  color: var(--color-amber-900);
+}
+
+/* ---- Printable trip (only shown when printing, see TripPrintSheet in app.js) ---- */
+.dte-print-sheet {
+  display: none;
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  body {
+    background: #fff !important;
+  }
+  body > *:not(.dte-print-sheet) {
+    display: none !important;
+  }
+  .dte-print-sheet {
+    display: block;
+    color: #111827;
+    font-family: Inter, system-ui, sans-serif;
+    font-size: 11pt;
+    line-height: 1.45;
+  }
+  .dte-print-brand {
+    font-size: 9pt;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #0b7a3b;
+  }
+  .dte-print-sheet h1 {
+    margin: 2pt 0 4pt;
+    font-family: "Plus Jakarta Sans", Inter, sans-serif;
+    font-size: 20pt;
+    font-weight: 800;
+    color: #0a2a66;
+  }
+  .dte-print-meta {
+    margin-bottom: 8pt;
+    color: #4b5563;
+  }
+  .dte-print-warn {
+    margin: 6pt 0;
+    border-left: 3pt solid #f59e0b;
+    padding: 4pt 8pt;
+    background: #fffbeb;
+  }
+  .dte-print-day {
+    margin-top: 10pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .dte-print-sheet h2 {
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1.5pt solid #0a2a66;
+    padding-bottom: 2pt;
+    font-size: 13pt;
+    font-weight: 700;
+    color: #0a2a66;
+  }
+  .dte-print-sheet h2 span {
+    font-size: 9.5pt;
+    font-weight: 500;
+    color: #4b5563;
+  }
+  .dte-print-sheet table {
+    width: 100%;
+    margin-top: 4pt;
+    border-collapse: collapse;
+  }
+  .dte-print-sheet td {
+    padding: 3pt 4pt;
+    border-bottom: 0.5pt solid #e5e7eb;
+    vertical-align: top;
+  }
+  .dte-print-sheet td:first-child {
+    width: 46pt;
+    font-weight: 600;
+    color: #4b5563;
+  }
+  .dte-print-sheet tr.is-drive td {
+    font-size: 9.5pt;
+    color: #6b7280;
+  }
+  .dte-print-stay {
+    margin-top: 4pt;
+    border-radius: 4pt;
+    background: #e8f5ee;
+    padding: 4pt 8pt;
+  }
+  .dte-print-foot {
+    margin-top: 14pt;
+    font-size: 8.5pt;
+    color: #6b7280;
+  }
+}
+
 /* ---- Account menu (opens under the name button) ---- */
 .dte-account {
   position: relative;
@@ -597,6 +749,11 @@ button.w-10 {
 
 /* ---- The map keeps its own layers, so its buttons never slide over the top menu bar ---- */
 .leaflet-container {
+  isolation: isolate;
+}
+/* The map box too (its own buttons: map style, full screen, locate). Full screen still
+   covers the page, because it gets its own z-index of 5000. */
+.dte-map {
   isolation: isolate;
 }
 

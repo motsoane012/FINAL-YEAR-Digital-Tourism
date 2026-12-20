@@ -1,0 +1,14 @@
+{
+  "name": "Digital Tourism Enhancement for Lesotho",
+  "short_name": "Lesotho Tourism",
+  "description": "Discover attractions, find places to stay and plan your trip across Lesotho.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f7f9",
+  "theme_color": "#0A2A66",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

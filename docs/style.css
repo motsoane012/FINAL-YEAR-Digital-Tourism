@@ -705,6 +705,41 @@ button.w-10 {
   align-items: center;
   gap: 0.45rem;
 }
+/* Small round Install button in the phone's top bar (always there until installed). */
+.dte-install-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: 1px solid #bbe3cb;
+  border-radius: 999px;
+  background: var(--color-mint);
+  color: var(--color-brand-dark);
+}
+.dte-install-icon-btn:hover {
+  background: #d6efe1;
+}
+/* Very narrow phones (under 400 px): smaller logo and buttons in the top bar,
+   so the Install button, Log in and Sign up all fit without sideways scrolling. */
+@media (width<25rem) {
+  .dte-phone-header {
+    padding-inline: 0.75rem;
+  }
+  .dte-phone-header .dte-logo-sub {
+    display: none;
+  }
+  .dte-phone-header .dte-btn-outline,
+  .dte-phone-header .dte-btn-green {
+    padding: 0 0.7rem;
+    font-size: 14px;
+  }
+  .dte-phone-header .dte-install-icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+}
 .dte-install-steps {
   list-style: decimal;
   padding-left: 1.4rem;

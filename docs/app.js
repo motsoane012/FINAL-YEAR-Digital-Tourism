@@ -394,12 +394,29 @@ var SEED_PLACES = [
   },
 ];
 
-// DATA: where a trip can start (Maseru and three border posts).
+// DATA: where a trip can start: Maseru, the airport and all 14 border posts of Lesotho.
+// Border post coordinates and hours: Wikipedia "Lesotho-South Africa border" table.
+// "note" is shown in the Start point list. Old ids (maseru-bridge, ficksburg, sani-top)
+// are kept so trips saved before still open.
+// A trip can also start at a place in the app ("place:<id>") or at a point on the
+// map inside Lesotho ("pin:<lat>,<lng>"). See startPointFor() in [APP-24].
 var START_POINTS = [
-  { id: "maseru", name: "Maseru (city)", lat: -29.31, lng: 27.48 },
-  { id: "maseru-bridge", name: "Maseru Bridge border post", lat: -29.299, lng: 27.469 },
-  { id: "ficksburg", name: "Ficksburg Bridge border post", lat: -28.875, lng: 27.885 },
-  { id: "sani-top", name: "Sani Pass border post", lat: -29.586, lng: 29.286 },
+  { id: "maseru", group: "town", name: "Maseru (city)", lat: -29.31, lng: 27.48 },
+  { id: "airport", group: "town", name: "Moshoeshoe I International Airport", lat: -29.4623, lng: 27.5525 },
+  { id: "maseru-bridge", group: "border", name: "Maseru Bridge border post", note: "open 24 hours", lat: -29.298, lng: 27.4546 },
+  { id: "ficksburg", group: "border", name: "Maputsoe Bridge border post (Ficksburg)", note: "open 24 hours", lat: -28.8839, lng: 27.8903 },
+  { id: "peka", group: "border", name: "Peka Bridge border post", note: "08:00–16:00", lat: -28.945, lng: 27.7344 },
+  { id: "caledonspoort", group: "border", name: "Caledonspoort border post", note: "06:00–22:00", lat: -28.6948, lng: 28.2339 },
+  { id: "monantsa", group: "border", name: "Monantsa Pass border post", note: "08:00–16:00", lat: -28.5902, lng: 28.6826 },
+  { id: "sani-top", group: "border", name: "Sani Pass border post", note: "4×4 only, 06:00–18:00", lat: -29.5847, lng: 29.2863 },
+  { id: "ngoangoana", group: "border", name: "Ngoangoana Gate (Bushman's Nek)", note: "on foot or horseback only", lat: -29.8849, lng: 29.1532 },
+  { id: "ramatseliso", group: "border", name: "Ramatšeliso's Gate border post", note: "08:00–16:00", lat: -30.0502, lng: 28.9339 },
+  { id: "qachas-nek", group: "border", name: "Qacha's Nek border post", note: "06:00–22:00", lat: -30.1297, lng: 28.6856 },
+  { id: "ongeluksnek", group: "border", name: "Ongeluksnek border post", note: "4×4 only, 08:00–16:00", lat: -30.3383, lng: 28.2519 },
+  { id: "tele", group: "border", name: "Tele Bridge border post", note: "06:00–22:00", lat: -30.4319, lng: 27.5673 },
+  { id: "makhaleng", group: "border", name: "Makhaleng Bridge border post", note: "08:00–16:00", lat: -30.1641, lng: 27.3996 },
+  { id: "sephapho", group: "border", name: "Sephapho's Gate border post", note: "08:00–16:00", lat: -29.9476, lng: 27.1993 },
+  { id: "van-rooyens", group: "border", name: "Van Rooyen's Gate border post", note: "06:00–22:00", lat: -29.756, lng: 27.1091 },
 ];
 
 // DATA: types of places to stay (Lodge, Guesthouse, Hotel, ...).
@@ -2018,6 +2035,7 @@ function Logo({ light = false, compact = false }) {
 
 // DATA: drawings of all the icons.
 var ICON_SHAPES = {
+  trash: (0, JSX.jsx)("path", { d: "M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3" }),
   home: (0, JSX.jsx)("path", { d: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" }),
   explore: (0, JSX.jsxs)(JSX.Fragment, {
     children: [
@@ -4250,7 +4268,7 @@ function TravellerOverview({ go }) {
       () =>
         o
           ? planItinerary({
-              start: START_POINTS.find((e) => e.id === o.startId) || START_POINTS[0],
+              start: startPointFor(o.startId, byId),
               stops: o.stops.map((e) => byId[e]).filter(Boolean),
               days: o.days,
               dailyLimitMin: o.dailyLimitMin,
@@ -6186,6 +6204,33 @@ var newTrip = () => ({
   stops: [],
 });
 
+// FUNCTION: turns a trip's start ("maseru", "place:<id>" or "pin:<lat>,<lng>")
+// into a point with a name, lat and lng. Unknown starts fall back to Maseru.
+function startPointFor(startId, byId = {}) {
+  let id = String(startId || "");
+  if (id.startsWith("place:")) {
+    let place = byId[id.slice(6)];
+    if (place) return { id: place.id, name: place.name, lat: place.lat, lng: place.lng, kind: "place" };
+  } else if (id.startsWith("pin:")) {
+    let [lat, lng] = id.slice(4).split(",").map(Number);
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      let district = lesothoDistrictFor(lat, lng);
+      return { id, name: district ? `My own point (${district})` : "My own point", lat, lng, kind: "pin" };
+    }
+  }
+  return START_POINTS.find((e) => e.id === id) || START_POINTS[0];
+}
+
+// FUNCTION: the district a map point is in, also when it sits right on the border
+// line (within BORDER_MARGIN_KM). Null means the point is outside Lesotho.
+function lesothoDistrictFor(lat, lng) {
+  let found = districtAt(lat, lng);
+  if (found) return found;
+  for (let name of Object.keys(DISTRICT_BORDERS))
+    if (kmToBorder(lat, lng, DISTRICT_BORDERS[name]) <= BORDER_MARGIN_KM) return name;
+  return null;
+}
+
 // FUNCTION: shows a trip date nicely.
 var formatTripDate = (isoDate) =>
   formatDate(isoDate, { weekday: "short", day: "numeric", month: "short" });
@@ -6197,14 +6242,18 @@ function TripEditor({ trip, onSaved }) {
     [u, d] = (0, React.useState)({ status: "idle" }),
     [f, p] = (0, React.useState)(""),
     [m, h] = (0, React.useState)(null),
-    [g, v] = (0, React.useState)(false);
+    [g, v] = (0, React.useState)(false),
+    // Start point picked on the map (open = the map window is showing).
+    [pinOpen, setPinOpen] = (0, React.useState)(false),
+    [pinValue, setPinValue] = (0, React.useState)(null),
+    [pinMsg, setPinMsg] = (0, React.useState)("");
   (0, React.useEffect)(() => {
     l(trip);
     v(false);
   }, [trip]);
   let y = JSON.stringify(c) !== JSON.stringify(trip),
     b = (e, t) => l((n) => ({ ...n, [e]: t })),
-    x = START_POINTS.find((e) => e.id === c.startId) || START_POINTS[0],
+    x = startPointFor(c.startId, byId),
     te = c.stops.map((e) => byId[e]).filter(Boolean),
     ne = (0, React.useMemo)(
       () =>
@@ -6339,16 +6388,38 @@ function TripEditor({ trip, onSaved }) {
           (0, JSX.jsxs)("div", {
             className: "grid gap-3 sm:grid-cols-2 lg:grid-cols-4",
             children: [
-              (0, JSX.jsx)(Field, {
-                label: "Start point",
-                children: (0, JSX.jsx)("select", {
-                  className: INPUT_CLASS,
-                  value: c.startId,
-                  onChange: (e) => b("startId", e.target.value),
-                  children: START_POINTS.map((e) =>
-                    (0, JSX.jsx)("option", { value: e.id, children: e.name }, e.id),
-                  ),
-                }),
+              (0, JSX.jsxs)("div", {
+                children: [
+                  (0, JSX.jsx)(Field, {
+                    label: "Start point",
+                    children: (0, JSX.jsx)(StartPointSelect, {
+                      value: c.startId,
+                      onChange: (val) => b("startId", val),
+                      onPickOnMap: () => {
+                        setPinValue(x.kind === "pin" ? { lat: x.lat, lng: x.lng } : null);
+                        setPinMsg("");
+                        setPinOpen(true);
+                      },
+                    }),
+                  }),
+                  x.kind === "pin" &&
+                    (0, JSX.jsxs)("p", {
+                      className: "mt-1 text-xs text-muted",
+                      children: [
+                        x.lat.toFixed(4), ", ", x.lng.toFixed(4), " · ",
+                        (0, JSX.jsx)("button", {
+                          type: "button",
+                          className: "font-semibold text-navy hover:underline",
+                          onClick: () => {
+                            setPinValue({ lat: x.lat, lng: x.lng });
+                            setPinMsg("");
+                            setPinOpen(true);
+                          },
+                          children: "Change point",
+                        }),
+                      ],
+                    }),
+                ],
               }),
               (0, JSX.jsx)(Field, {
                 label: "First day",
@@ -6766,13 +6837,139 @@ function TripEditor({ trip, onSaved }) {
             onDone: () => h(null),
           }),
         }),
+      // Window to pick your own start point on the map (must be inside Lesotho).
+      pinOpen &&
+        (0, JSX.jsx)(Modal, {
+          title: "Start from your own point",
+          onClose: () => setPinOpen(false),
+          children: (0, JSX.jsx)(StartPinPicker, {
+            value: pinValue,
+            onChange: (val) => {
+              setPinValue(val);
+              setPinMsg("");
+            },
+            message: pinMsg,
+            onMessage: setPinMsg,
+            onUse: (val) => {
+              b("startId", `pin:${val.lat.toFixed(5)},${val.lng.toFixed(5)}`);
+              setPinOpen(false);
+            },
+            onCancel: () => setPinOpen(false),
+          }),
+        }),
+    ],
+  });
+}
+
+// PART: the Start point list: towns, all border posts, places in the app, or a map point.
+function StartPointSelect({ value, onChange, onPickOnMap }) {
+  let { attractions, stays } = useStore(),
+    current = String(value || ""),
+    shown = current.startsWith("pin:") ? "__pin__" : current,
+    byName = (a, b) => a.name.localeCompare(b.name),
+    group = (label, items) =>
+      (0, JSX.jsx)(
+        "optgroup",
+        {
+          label,
+          children: items.map((e) =>
+            (0, JSX.jsx)("option", { value: e.value, children: e.label }, e.value),
+          ),
+        },
+        label,
+      );
+  return (0, JSX.jsxs)("select", {
+    className: INPUT_CLASS,
+    value: shown,
+    onChange: (e) => (e.target.value === "__pin__" ? onPickOnMap() : onChange(e.target.value)),
+    children: [
+      group(
+        "Towns and airport",
+        START_POINTS.filter((e) => e.group === "town").map((e) => ({ value: e.id, label: e.name })),
+      ),
+      group(
+        "Border posts",
+        START_POINTS.filter((e) => e.group === "border").map((e) => ({
+          value: e.id,
+          label: e.note ? `${e.name} (${e.note})` : e.name,
+        })),
+      ),
+      group(
+        "Already in Lesotho: places to stay",
+        [...stays].sort(byName).map((e) => ({ value: `place:${e.id}`, label: `${e.name} · ${e.district}` })),
+      ),
+      group(
+        "Already in Lesotho: attractions",
+        [...attractions].sort(byName).map((e) => ({ value: `place:${e.id}`, label: `${e.name} · ${e.district}` })),
+      ),
+      group("Somewhere else in Lesotho", [
+        { value: "__pin__", label: shown === "__pin__" ? "My own point on the map ✓" : "Pick a point on the map…" },
+      ]),
+    ],
+  });
+}
+
+// PART: map window to choose your own start point. The point must be inside Lesotho.
+function StartPinPicker({ value, onChange, message, onMessage, onUse, onCancel }) {
+  let ok = value && Number.isFinite(value.lat) && Number.isFinite(value.lng),
+    district = ok ? lesothoDistrictFor(value.lat, value.lng) : null,
+    [locating, setLocating] = (0, React.useState)(false),
+    useMyLocation = () => {
+      if (!navigator.geolocation) {
+        onMessage("Your browser cannot share your location. Click the map instead.");
+        return;
+      }
+      setLocating(true);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setLocating(false);
+          let lat = +pos.coords.latitude.toFixed(5),
+            lng = +pos.coords.longitude.toFixed(5);
+          onChange({ lat, lng });
+          lesothoDistrictFor(lat, lng) ||
+            onMessage("You seem to be outside Lesotho right now. Pick a border post, or click a point in Lesotho on the map.");
+        },
+        () => {
+          setLocating(false);
+          onMessage("Could not get your location. Click the map instead.");
+        },
+        { enableHighAccuracy: true, timeout: 10000 },
+      );
+    };
+  return (0, JSX.jsxs)("div", {
+    className: "flex flex-col gap-3",
+    children: [
+      (0, JSX.jsx)("p", {
+        className: "text-sm text-muted",
+        children: "Already in Lesotho? Click where your trip starts (for example your village or hotel). The point must be inside Lesotho.",
+      }),
+      (0, JSX.jsxs)(Button, {
+        variant: "ghost",
+        className: "self-start",
+        onClick: useMyLocation,
+        disabled: locating,
+        children: [(0, JSX.jsx)(Icon, { name: "pin", size: 18 }), locating ? "Finding you…" : "Use my current location"],
+      }),
+      (0, JSX.jsx)(LocationPicker, { value, onChange }),
+      message && (0, JSX.jsx)("p", { className: "text-sm font-semibold text-amber-800", children: message }),
+      (0, JSX.jsxs)("div", {
+        className: "flex flex-wrap justify-end gap-2",
+        children: [
+          (0, JSX.jsx)(Button, { variant: "ghost", onClick: onCancel, children: "Cancel" }),
+          (0, JSX.jsx)(Button, {
+            disabled: !ok || !district,
+            onClick: () => onUse(value),
+            children: district ? `Start here (${district})` : "Start here",
+          }),
+        ],
+      }),
     ],
   });
 }
 
 // FUNCTION: finds which stays in a trip are booked or waiting.
 function tripStaySummary(trip, data, byId, stays) {
-  let x = START_POINTS.find((e) => e.id === trip.startId) || START_POINTS[0],
+  let x = startPointFor(trip.startId, byId),
     st = (trip.stops || []).map((e) => byId[e]).filter(Boolean),
     ids = new Set(st.filter((e) => e.kind === "stay").map((e) => e.id));
   try {
@@ -6801,7 +6998,9 @@ function tripStaySummary(trip, data, byId, stays) {
 
 // PAGE: Itinerary builder (your saved trips).
 function TripsPage({ params = {} }) {
-  let { data, byId, stays, askLogin } = useStore(),
+  let { data, byId, stays, askLogin, actions } = useStore(),
+    // Trip waiting for "Delete this trip?" to be confirmed.
+    [confirmDel, setConfirmDel] = (0, React.useState)(null),
     [r, s] = (0, React.useState)(params.tripId || null),
     [i, a] = (0, React.useState)(false),
     o = r ? data.trips.find((e) => e.id === r) : null,
@@ -6879,7 +7078,7 @@ function TripsPage({ params = {} }) {
                   }),
                   (0, JSX.jsx)("span", {
                     className: "ml-auto hidden text-xs text-muted sm:inline",
-                    children: "Click a trip to open it",
+                    children: "Click a trip to open it, or the bin to delete it",
                   }),
                 ],
               }),
@@ -6901,14 +7100,45 @@ function TripsPage({ params = {} }) {
                   return (0, JSX.jsx)(
                     "li",
                     {
-                      children: (0, JSX.jsx)("button", {
+                      className: "dte-trip-row",
+                      children: confirmDel === e.id
+                        ? // Asks before deleting, so a trip is not removed by mistake.
+                          (0, JSX.jsxs)("div", {
+                            className: "flex w-full flex-wrap items-center gap-3 bg-red-50 px-5 py-4",
+                            children: [
+                              (0, JSX.jsx)(Icon, { name: "warn", size: 18, className: "text-red-700" }),
+                              (0, JSX.jsxs)("p", {
+                                className: "min-w-0 flex-1 text-sm text-red-800",
+                                children: [
+                                  "Delete ",
+                                  (0, JSX.jsx)("b", { children: e.name }),
+                                  "? This cannot be undone. Stay requests you already sent are not cancelled.",
+                                ],
+                              }),
+                              (0, JSX.jsx)(Button, {
+                                variant: "danger",
+                                onClick: async () => {
+                                  setConfirmDel(null);
+                                  await actions.deleteTrip(e.id);
+                                },
+                                children: "Delete trip",
+                              }),
+                              (0, JSX.jsx)(Button, {
+                                variant: "ghost",
+                                onClick: () => setConfirmDel(null),
+                                children: "Keep",
+                              }),
+                            ],
+                          })
+                        : [
+                      (0, JSX.jsx)("button", {
                         type: "button",
                         onClick: () => s(e.id),
-                        className: "group w-full text-left",
+                        className: "group min-w-0 flex-1 text-left",
                         "aria-label": `Open trip ${e.name}`,
                         children: (0, JSX.jsxs)("div", {
                           className:
-                            "flex items-center gap-4 px-5 py-4 transition group-hover:bg-soft/50",
+                            "flex items-center gap-4 py-4 pl-5 pr-2 transition group-hover:bg-soft/50",
                           children: [
                             (0, JSX.jsx)("span", {
                               className:
@@ -6975,7 +7205,16 @@ function TripsPage({ params = {} }) {
                             }),
                           ],
                         }),
-                      }),
+                      }, "open"),
+                      (0, JSX.jsx)("button", {
+                        type: "button",
+                        onClick: () => setConfirmDel(e.id),
+                        className: "dte-trip-delete",
+                        "aria-label": `Delete trip ${e.name}`,
+                        title: "Delete trip",
+                        children: (0, JSX.jsx)(Icon, { name: "trash", size: 19 }),
+                      }, "delete"),
+                        ],
                     },
                     e.id,
                   );

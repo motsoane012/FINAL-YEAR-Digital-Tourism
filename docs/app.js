@@ -3196,11 +3196,17 @@ var MAP_STYLES = {
     maxNativeZoom: 17,
     attribution: "Tiles &copy; Esri, HERE, Garmin, FAO, NOAA, USGS, OpenStreetMap contributors",
   },
+  // Satellite photo with roads, borders and place names drawn on top ("hybrid"),
+  // so travellers can tell where they are. Without them it is just brown mountains.
   satellite: {
     label: "Satellite",
     url: "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    maxNativeZoom: 17,
-    attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics",
+    maxNativeZoom: 18,
+    attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics | Labels &copy; Esri, HERE, Garmin",
+    overlays: [
+      "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
+      "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+    ],
   },
 };
 
@@ -4815,8 +4821,15 @@ function StayRequestForm({ stayId, defaultCheckIn, onDone }) {
 
 // PART: pop-up window. It slides and fades in when it opens and out when it closes
 // (styles: .dte-modal-... in style.css).
+// DATA: pop-up windows open right now, newest last. Only the newest one reacts to Escape.
+var OPEN_MODALS = [];
+
+// PART: pop-up window. It is placed straight on the page (a "portal"), not inside the
+// page part that opened it, so a window opened from another window (e.g. "Add to a
+// trip" from Details) is always drawn on top and never shows the window behind it.
 function Modal({ title, onClose, children, wide = false }) {
   let i = (0, React.useRef)(null),
+    myId = (0, React.useRef)(Symbol("modal")),
     closeRef = (0, React.useRef)(onClose),
     timer = (0, React.useRef)(null),
     [closing, setClosing] = (0, React.useState)(false);
@@ -4836,19 +4849,22 @@ function Modal({ title, onClose, children, wide = false }) {
     (0, React.useEffect)(() => {
       let e = document.activeElement;
       i.current?.focus();
+      let id = myId.current;
+      OPEN_MODALS.push(id);
       let n = (e) => {
-        e.key === "Escape" && requestClose();
+        e.key === "Escape" && OPEN_MODALS[OPEN_MODALS.length - 1] === id && requestClose();
       };
       document.addEventListener("keydown", n);
       document.body.style.overflow = "hidden";
       return () => {
         document.removeEventListener("keydown", n);
-        document.body.style.overflow = "";
+        OPEN_MODALS = OPEN_MODALS.filter((m) => m !== id);
+        OPEN_MODALS.length || (document.body.style.overflow = "");
         clearTimeout(timer.current);
         e?.focus?.();
       };
     }, [requestClose]),
-    (0, JSX.jsx)("div", {
+    ReactDOM.createPortal((0, JSX.jsx)("div", {
       className: `dte-modal-backdrop fixed inset-0 z-[1000] flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4 ${closing ? "is-closing" : ""}`,
       onMouseDown: (e) => {
         e.target === e.currentTarget && requestClose();
@@ -4883,7 +4899,7 @@ function Modal({ title, onClose, children, wide = false }) {
           (0, JSX.jsx)("div", { className: "dte-modal-body p-5", children }, title),
         ],
       }),
-    })
+    }), document.body)
   );
 }
 
@@ -5830,7 +5846,23 @@ function BaseTileLayer({ style = "standard", onStyleFailed, onLoading }) {
       }),
       [r, o, style, onStyleFailed, onLoading],
     );
-  return (0, JSX.jsx)(
+  // Extra see-through layers on top (roads and names on the satellite photo).
+  let overlays = (o?.overlays || []).map((url) =>
+    (0, JSX.jsx)(
+      TileLayer,
+      {
+        url,
+        maxZoom: 19,
+        maxNativeZoom: s.maxNativeZoom || 18,
+        keepBuffer: 2,
+        updateWhenZooming: false,
+        zIndex: 2,
+        referrerPolicy: "strict-origin-when-cross-origin",
+      },
+      url,
+    ),
+  );
+  let base = (0, JSX.jsx)(
     TileLayer,
     {
       url: s.url,
@@ -5848,6 +5880,7 @@ function BaseTileLayer({ style = "standard", onStyleFailed, onLoading }) {
     },
     o ? style : r,
   );
+  return overlays.length ? (0, JSX.jsxs)(JSX.Fragment, { children: [base, ...overlays] }) : base;
 }
 
 // DATA: middle of Lesotho (where the map starts).
@@ -6983,7 +7016,6 @@ function TripEditor({ trip, onSaved }) {
               setPinMsg("");
             },
             message: pinMsg,
-            onMessage: setPinMsg,
             onUse: (val) => {
               b("startId", `pin:${val.lat.toFixed(5)},${val.lng.toFixed(5)}`);
               setPinOpen(false);
@@ -7043,45 +7075,15 @@ function StartPointSelect({ value, onChange, onPickOnMap }) {
 }
 
 // PART: map window to choose your own start point. The point must be inside Lesotho.
-function StartPinPicker({ value, onChange, message, onMessage, onUse, onCancel }) {
+function StartPinPicker({ value, onChange, message, onUse, onCancel }) {
   let ok = value && Number.isFinite(value.lat) && Number.isFinite(value.lng),
-    district = ok ? lesothoDistrictFor(value.lat, value.lng) : null,
-    [locating, setLocating] = (0, React.useState)(false),
-    useMyLocation = () => {
-      if (!navigator.geolocation) {
-        onMessage("Your browser cannot share your location. Click the map instead.");
-        return;
-      }
-      setLocating(true);
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setLocating(false);
-          let lat = +pos.coords.latitude.toFixed(5),
-            lng = +pos.coords.longitude.toFixed(5);
-          onChange({ lat, lng });
-          lesothoDistrictFor(lat, lng) ||
-            onMessage("You seem to be outside Lesotho right now. Pick a border post, or click a point in Lesotho on the map.");
-        },
-        () => {
-          setLocating(false);
-          onMessage("Could not get your location. Click the map instead.");
-        },
-        { enableHighAccuracy: true, timeout: 10000 },
-      );
-    };
+    district = ok ? lesothoDistrictFor(value.lat, value.lng) : null;
   return (0, JSX.jsxs)("div", {
     className: "flex flex-col gap-3",
     children: [
       (0, JSX.jsx)("p", {
         className: "text-sm text-muted",
         children: "Already in Lesotho? Click where your trip starts (for example your village or hotel). The point must be inside Lesotho.",
-      }),
-      (0, JSX.jsxs)(Button, {
-        variant: "ghost",
-        className: "self-start",
-        onClick: useMyLocation,
-        disabled: locating,
-        children: [(0, JSX.jsx)(Icon, { name: "pin", size: 18 }), locating ? "Finding you…" : "Use my current location"],
       }),
       (0, JSX.jsx)(LocationPicker, { value, onChange }),
       message && (0, JSX.jsx)("p", { className: "text-sm font-semibold text-amber-800", children: message }),

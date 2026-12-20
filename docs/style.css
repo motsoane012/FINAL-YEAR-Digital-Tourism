@@ -48,6 +48,9 @@
 .w-11 {
   width: 2.75rem;
 }
+.pl-5 {
+  padding-left: 1.25rem;
+}
 
 /* ========================================================================================
    [CSS-LAYOUT] Top menu bar (guests), side menu (logged in), opening/closing pop-ups and larger buttons (added by hand).
@@ -383,6 +386,25 @@ button.w-10 {
   border-color: #bbe3cb;
   background: var(--color-mint);
   color: var(--color-brand-dark);
+}
+
+/* ---- Saved trips list: open the trip, or delete it with the bin button ---- */
+.dte-trip-row {
+  display: flex;
+  align-items: stretch;
+}
+.dte-trip-delete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 56px;
+  color: var(--color-muted);
+  transition: background-color 0.18s, color 0.18s;
+}
+.dte-trip-delete:hover {
+  background: #fef2f2;
+  color: #b91c1c;
 }
 
 /* ---- Account menu (opens under the name button) ---- */

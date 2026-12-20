@@ -2580,8 +2580,8 @@ function pageFromHash(pages, fallback) {
   }
 }
 
-// PART: the dashboard layout for everyone: top menu bar, phone menu at the bottom,
-// loading screen and messages.
+// PART: the dashboard layout for everyone: top menu bar (guests) or side menu
+// (logged-in users) on computers, phone menu at the bottom, loading screen and messages.
 // "accountNav" lists pages that go in the account menu (under the name button)
 // instead of the top menu.
 function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, accountNav = [], guest = false, onLogin, onRegister }) {
@@ -2706,12 +2706,87 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, accountN
           }),
         ],
       }),
-    pendingCount = menuItems.reduce((sum, e) => sum + (e[3] || 0), 0);
+    pendingCount = menuItems.reduce((sum, e) => sum + (e[3] || 0), 0),
+    // Side menu (logged-in users on computers): overview first, Profile last.
+    homePage = nav.some(([e]) => e === "overview") ? "overview" : firstPage,
+    sideNav = [
+      ...nav.filter(([e]) => e === "overview"),
+      ...nav.filter(([e]) => e !== "overview" && e !== "profile"),
+      ...nav.filter(([e]) => e === "profile"),
+    ],
+    sidebar = (0, JSX.jsxs)("aside", {
+      className: "dte-sidebar",
+      children: [
+        (0, JSX.jsx)("button", {
+          type: "button",
+          onClick: () => goTo(homePage),
+          className: "dte-sidebar-logo",
+          "aria-label": "Go to dashboard home",
+          children: (0, JSX.jsx)(Logo, {}),
+        }),
+        role !== "traveller" &&
+          (0, JSX.jsx)("span", {
+            className: "dte-role-badge dte-sidebar-badge",
+            children: role === "admin" ? "ADMIN" : "PROVIDER",
+          }),
+        (0, JSX.jsx)("span", { className: "dte-side-label", children: "Menu" }),
+        (0, JSX.jsx)("nav", {
+          "aria-label": "Main menu",
+          className: "dte-sidenav",
+          children: sideNav.map(([e, t, n, r]) =>
+            (0, JSX.jsxs)(
+              "button",
+              {
+                type: "button",
+                onClick: () => goTo(e),
+                "aria-current": page === e ? "page" : undefined,
+                className: `dte-sidenav-link ${page === e ? "is-active" : ""}`,
+                children: [
+                  (0, JSX.jsx)(Icon, { name: n, size: 20 }),
+                  (0, JSX.jsx)("span", { className: "dte-sidenav-text", children: t }),
+                  r > 0 && (0, JSX.jsx)("span", { className: "dte-topnav-count", children: r }),
+                ],
+              },
+              e,
+            ),
+          ),
+        }),
+        (0, JSX.jsxs)("div", {
+          className: "dte-side-user",
+          children: [
+            (0, JSX.jsxs)("button", {
+              type: "button",
+              onClick: () => goTo("profile"),
+              className: "dte-side-user-card",
+              "aria-label": "Open profile",
+              children: [
+                (0, JSX.jsx)("span", { className: "dte-avatar", children: initials }),
+                (0, JSX.jsxs)("span", {
+                  className: "dte-user-text",
+                  children: [
+                    (0, JSX.jsxs)("span", { className: "dte-user-name", children: [profile.firstName, " ", profile.lastName] }),
+                    (0, JSX.jsx)("span", { className: "dte-user-role", children: ROLE_TITLES[role] }),
+                  ],
+                }),
+              ],
+            }),
+            (0, JSX.jsxs)("button", {
+              type: "button",
+              onClick: onLogout,
+              className: "dte-sidenav-link dte-side-logout",
+              children: [(0, JSX.jsx)(Icon, { name: "logout", size: 20 }), "Log out"],
+            }),
+          ],
+        }),
+      ],
+    });
   return (0, JSX.jsxs)("div", {
-    className: "min-h-screen bg-bg",
+    className: `min-h-screen bg-bg ${guest ? "" : "dte-shell-side"}`,
     children: [
-      // TOP MENU BAR (computers and big screens). Styles: .dte-topbar in style.css.
-      (0, JSX.jsx)("header", {
+      // SIDE MENU for logged-in users (computers). Styles: .dte-sidebar in style.css.
+      !guest && sidebar,
+      // TOP MENU BAR (computers, before logging in only). Styles: .dte-topbar in style.css.
+      guest && (0, JSX.jsx)("header", {
         className: "dte-topbar",
         children: (0, JSX.jsxs)("div", {
           className: "dte-topbar-inner",
@@ -10229,8 +10304,8 @@ function UsersPage() {
    [APP-29] DASHBOARDS (menu for each role)
    ============================================================================================ */
 
-// PAGE: Traveller dashboard (top menu: Attractions, Places to stay, Map, Plan a trip;
-// account menu: My overview, Stay requests, Profile, Log out).
+// PAGE: Traveller dashboard (side menu on computers: My overview, Attractions,
+// Places to stay, Map, Plan a trip, Stay requests, Profile, Log out).
 function TravellerDashboard({ onLogout }) {
   let t = useStore();
   (0, React.useEffect)(() => {

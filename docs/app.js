@@ -2101,7 +2101,7 @@ function Logo({ light = false, compact = false }) {
               children: "Digital Tourism",
             }),
             (0, JSX.jsx)("span", {
-              className: `mt-1 text-[9.5px] font-bold tracking-[1.3px] ${light ? "text-green-300" : "text-brand"}`,
+              className: `dte-logo-sub mt-1 text-[9.5px] font-bold tracking-[1.3px] ${light ? "text-green-300" : "text-brand"}`,
               children: "ENHANCEMENT FOR LESOTHO",
             }),
           ],
@@ -2816,8 +2816,30 @@ function pageFromHash(pages, fallback) {
    iPhone/iPad never send it (Apple does not allow it), so there the button shows the two
    Safari steps instead. When the app is already installed, nothing is shown. */
 
+// SETTINGS: remembered on the device. "installable" = Chrome said this site can be
+// installed here (so the button stays, even after Cancel). "installed" = it was installed.
+var INSTALLABLE_KEY = "dte_installable";
+var INSTALLED_KEY = "dte_installed";
+var readFlag = (key) => {
+  try {
+    return localStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+};
+var writeFlag = (key, on) => {
+  try {
+    on ? localStorage.setItem(key, "1") : localStorage.removeItem(key);
+  } catch {}
+};
+
 // DATA: install state shared by the whole app.
-var installState = { prompt: null, installed: false, listeners: new Set() };
+var installState = {
+  prompt: null,
+  installed: readFlag(INSTALLED_KEY),
+  installable: readFlag(INSTALLABLE_KEY),
+  listeners: new Set(),
+};
 var installChanged = () => installState.listeners.forEach((f) => f());
 
 // FUNCTION: is the app already running as an installed app?
@@ -2836,11 +2858,17 @@ var isAppleMobile = () =>
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault(); // stop Chrome's own mini pop-up; our button is used instead
   installState.prompt = e;
+  // Chrome only sends this when the app is NOT installed (e.g. it was removed again).
+  installState.installed = false;
+  installState.installable = true;
+  writeFlag(INSTALLED_KEY, false);
+  writeFlag(INSTALLABLE_KEY, true);
   installChanged();
 });
 window.addEventListener("appinstalled", () => {
   installState.installed = true;
   installState.prompt = null;
+  writeFlag(INSTALLED_KEY, true);
   installChanged();
 });
 
@@ -2857,18 +2885,20 @@ function useInstall() {
   }, []);
   let canPrompt = !!installState.prompt,
     apple = isAppleMobile(),
-    show = !installState.installed && !isInstalledApp() && (canPrompt || apple);
+    show = !installState.installed && !isInstalledApp() && (canPrompt || apple || installState.installable);
   return {
     show,
     apple: apple && !canPrompt,
-    // Opens the browser's install window. Gives "accepted", "dismissed" or "apple".
+    // Opens the browser's install window. Gives "accepted", "dismissed", "apple"
+    // (show the Safari steps) or "menu" (Chrome will not open its window again until the
+    // next visit, so show how to install from Chrome's own menu).
     install: async () => {
       let e = installState.prompt;
-      if (!e) return "apple";
+      if (!e) return apple ? "apple" : "menu";
       e.prompt();
       let choice = await e.userChoice.catch(() => ({ outcome: "dismissed" }));
       installState.prompt = null; // the browser allows each prompt only once
-      choice.outcome === "accepted" && (installState.installed = true);
+      choice.outcome === "accepted" && ((installState.installed = true), writeFlag(INSTALLED_KEY, true));
       installChanged();
       return choice.outcome;
     },
@@ -2899,25 +2929,70 @@ function AppleInstallSteps({ onDone }) {
   });
 }
 
+// PART: how to install from the browser's own menu (Chrome/Edge on Android or computer).
+function MenuInstallSteps({ onDone }) {
+  let phone = /android|mobile/i.test(navigator.userAgent);
+  return (0, JSX.jsxs)("div", {
+    className: "flex flex-col gap-3 text-[15px]",
+    children: [
+      (0, JSX.jsx)("ol", {
+        className: "dte-install-steps",
+        children: phone
+          ? [
+              (0, JSX.jsxs)("li", { children: ["Tap the ", (0, JSX.jsx)("b", { children: "⋮" }), " menu at the top right of Chrome."] }, "1"),
+              (0, JSX.jsxs)("li", { children: ["Tap ", (0, JSX.jsx)("b", { children: "Install app" }), " (or ", (0, JSX.jsx)("b", { children: "Add to Home screen" }), ")."] }, "2"),
+              (0, JSX.jsxs)("li", { children: ["Tap ", (0, JSX.jsx)("b", { children: "Install" }), ". The app appears on your home screen."] }, "3"),
+            ]
+          : [
+              (0, JSX.jsxs)("li", { children: ["Click the ", (0, JSX.jsx)("b", { children: "install icon" }), " at the right end of the address bar,"] }, "1"),
+              (0, JSX.jsxs)("li", { children: ["or open the ", (0, JSX.jsx)("b", { children: "⋮" }), " menu → ", (0, JSX.jsx)("b", { children: "Cast, save and share → Install page as app" }), "."] }, "2"),
+            ],
+      }),
+      (0, JSX.jsx)("p", {
+        className: "text-sm text-muted",
+        children: "Already installed? Open it from your home screen or apps list.",
+      }),
+      (0, JSX.jsx)("div", { className: "flex justify-end", children: (0, JSX.jsx)(Button, { onClick: onDone, children: "Got it" }) }),
+    ],
+  });
+}
+
+// PART: the window with install steps ("apple" = Safari steps, "menu" = Chrome menu steps).
+function InstallStepsModal({ kind, onClose }) {
+  return (0, JSX.jsx)(Modal, {
+    title: kind === "apple" ? "Install on iPhone or iPad" : "Install from your browser",
+    onClose,
+    children: kind === "apple" ? (0, JSX.jsx)(AppleInstallSteps, { onDone: onClose }) : (0, JSX.jsx)(MenuInstallSteps, { onDone: onClose }),
+  });
+}
+
+// FUNCTION: what an Install button does when tapped: the real install window if the
+// browser allows it, otherwise the right steps.
+async function runInstall(install, apple, setSteps) {
+  if (apple) return setSteps("apple");
+  let result = await install();
+  (result === "apple" || result === "menu") && setSteps(result);
+}
+
 // PART: "Install app" button (desktop top bar for visitors, side menu when logged in).
-function InstallButton({ className = "dte-btn-outline" }) {
+// iconOnly = small round button for the phone's top bar (always there until installed).
+function InstallButton({ className = "dte-btn-outline", iconOnly = false }) {
   let { show, apple, install } = useInstall(),
-    [steps, setSteps] = (0, React.useState)(false);
-  if (!show) return null;
+    [steps, setSteps] = (0, React.useState)(null);
+  if (!show && !steps) return null;
   return (0, JSX.jsxs)(JSX.Fragment, {
     children: [
-      (0, JSX.jsxs)("button", {
+      show && (0, JSX.jsxs)("button", {
         type: "button",
-        className: `${className} dte-install-btn`,
-        onClick: async () => (apple ? setSteps(true) : (await install()) === "apple" && setSteps(true)),
-        children: [(0, JSX.jsx)(Icon, { name: "download", size: 18 }), "Install app"],
+        className: iconOnly ? "dte-install-icon-btn" : `${className} dte-install-btn`,
+        "aria-label": "Install app",
+        title: "Install app",
+        onClick: () => runInstall(install, apple, setSteps),
+        children: iconOnly
+          ? (0, JSX.jsx)(Icon, { name: "download", size: 20 })
+          : [(0, JSX.jsx)(Icon, { name: "download", size: 18 }), "Install app"],
       }),
-      steps &&
-        (0, JSX.jsx)(Modal, {
-          title: "Install on iPhone or iPad",
-          onClose: () => setSteps(false),
-          children: (0, JSX.jsx)(AppleInstallSteps, { onDone: () => setSteps(false) }),
-        }),
+      steps && (0, JSX.jsx)(InstallStepsModal, { kind: steps, onClose: () => setSteps(null) }),
     ],
   });
 }
@@ -2933,8 +3008,8 @@ function InstallBanner() {
         return false;
       }
     }),
-    [steps, setSteps] = (0, React.useState)(false);
-  if (!show || hidden) return null;
+    [steps, setSteps] = (0, React.useState)(null);
+  if ((!show || hidden) && !steps) return null;
   let notNow = () => {
     try {
       localStorage.setItem(INSTALL_DISMISS_KEY, String(Date.now()));
@@ -2964,17 +3039,12 @@ function InstallBanner() {
           (0, JSX.jsx)("button", {
             type: "button",
             className: "dte-btn-green",
-            onClick: async () => (apple ? setSteps(true) : (await install()) === "apple" && setSteps(true)),
+            onClick: () => runInstall(install, apple, setSteps),
             children: "Install",
           }),
         ],
       }),
-      steps &&
-        (0, JSX.jsx)(Modal, {
-          title: "Install on iPhone or iPad",
-          onClose: () => setSteps(false),
-          children: (0, JSX.jsx)(AppleInstallSteps, { onDone: () => setSteps(false) }),
-        }),
+      steps && (0, JSX.jsx)(InstallStepsModal, { kind: steps, onClose: () => setSteps(null) }),
     ],
   });
 }
@@ -3295,7 +3365,7 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, accountN
       // TOP BAR FOR PHONES (menu tabs are at the bottom of the screen).
       (0, JSX.jsxs)("header", {
         className:
-          "sticky top-0 z-[500] flex items-center justify-between gap-2 border-b border-line bg-white px-4 py-3 lg:hidden",
+          "dte-phone-header sticky top-0 z-[500] flex items-center justify-between gap-2 border-b border-line bg-white px-4 py-3 lg:hidden",
         children: [
           (0, JSX.jsx)("button", {
             type: "button",
@@ -3307,6 +3377,7 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, accountN
             ? (0, JSX.jsxs)("div", {
                 className: "flex shrink-0 items-center gap-2",
                 children: [
+                  (0, JSX.jsx)(InstallButton, { iconOnly: true }),
                   (0, JSX.jsx)("button", {
                     type: "button",
                     onClick: onLogin,
@@ -3322,6 +3393,10 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, accountN
                 ],
               })
             : (0, JSX.jsxs)("div", {
+                className: "flex shrink-0 items-center gap-2",
+                children: [
+                  (0, JSX.jsx)(InstallButton, { iconOnly: true }),
+                  (0, JSX.jsxs)("div", {
                 className: "dte-account",
                 children: [
                   (0, JSX.jsxs)("button", {
@@ -3337,6 +3412,8 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, accountN
                     ],
                   }),
                   accountMenu,
+                ],
+              }),
                 ],
               }),
         ],
@@ -6774,6 +6851,32 @@ function TripEditor({ trip, onSaved }) {
       }
     );
   }, [re]);
+  // SAVE FOR OFFLINE: the places, stays and start of the trip as shown now.
+  let offlinePlaces = [...te, ...ne.days.map((d) => d.stay?.place).filter(Boolean)],
+    offlineSig = [trip.startId, ...(trip.stops || []), ...ne.days.map((d) => d.stay?.place.id || "")].join("|"),
+    runOfflineSave = async () => {
+      if (!trip.id || offlineSave.status === "saving") return;
+      setOfflineSave({ status: "saving", progress: 0 });
+      let savedAt = await saveTripForOffline({
+        tripId: trip.id,
+        start: startPointFor(trip.startId, byId),
+        places: offlinePlaces,
+        sig: offlineSig,
+        onProgress: (progress) => setOfflineSave({ status: "saving", progress }),
+      });
+      setOfflineSave({ status: "idle", savedAt });
+    };
+  // Saves a saved trip for offline BY ITSELF when it is opened or changed, so travellers
+  // do not have to remember the button. Skipped with Data saver / slow 2G / no internet.
+  (0, React.useEffect)(() => {
+    if (!trip.id || !trip.stops?.length || !canAutoSaveOffline()) return;
+    let info = readTripOfflineInfo(trip.id),
+      fresh = info && info.sig === offlineSig && Date.now() - new Date(info.savedAt) < OFFLINE_REFRESH_MS;
+    if (fresh) return;
+    // Waits a moment, so the page and its map load first.
+    let t = setTimeout(runOfflineSave, 2500);
+    return () => clearTimeout(t);
+  }, [trip.id, offlineSig]);
   let C = roadTimes.ready ? "" : "≈ ",
     ie = (0, React.useMemo)(() => {
       let e = [
@@ -6880,23 +6983,16 @@ function TripEditor({ trip, onSaved }) {
                     type: "button",
                     className: `dte-tool-btn ${offlineSave.savedAt && offlineSave.status !== "saving" ? "is-done" : ""}`,
                     disabled: offlineSave.status === "saving",
-                    title: "Keeps the map and photos of this trip on this device",
-                    onClick: async () => {
-                      setOfflineSave({ status: "saving", progress: 0 });
-                      let savedAt = await saveTripForOffline({
-                        tripId: trip.id,
-                        start: x,
-                        places: [...te, ...ne.days.map((d) => d.stay?.place).filter(Boolean)],
-                        onProgress: (progress) => setOfflineSave({ status: "saving", progress }),
-                      });
-                      setOfflineSave({ status: "idle", savedAt });
-                    },
+                    title: offlineSave.savedAt
+                      ? `Saved on this device on ${new Date(offlineSave.savedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}. Tap to update.`
+                      : "Keeps the map and photos of this trip on this device",
+                    onClick: runOfflineSave,
                     children: [
                       (0, JSX.jsx)(Icon, { name: "download", size: 17 }),
                       offlineSave.status === "saving"
-                        ? `Saving… ${offlineSave.progress || 0}%`
+                        ? `Saving for offline… ${offlineSave.progress || 0}%`
                         : offlineSave.savedAt
-                          ? "Saved for offline ✓"
+                          ? `Saved for offline ✓ ${new Date(offlineSave.savedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`
                           : "Save for offline",
                     ],
                   }),
@@ -7516,19 +7612,36 @@ function TripPrintSheet({ trip, plan, start, bookings, approx = "" }) {
   );
 }
 
-// FUNCTION: when this trip was last saved for offline use (or null).
-function readTripOfflineMark(tripId) {
+// FUNCTION: what was saved for offline for a trip: { savedAt, sig } (or null).
+// "sig" lists the trip's start, places and stays, to see if the trip changed since.
+function readTripOfflineInfo(tripId) {
   try {
-    return tripId ? localStorage.getItem(`dte_offline_trip_${tripId}`) : null;
+    let raw = tripId && localStorage.getItem(`dte_offline_trip_${tripId}`);
+    if (!raw) return null;
+    return raw.startsWith("{") ? JSON.parse(raw) : { savedAt: raw, sig: "" };
   } catch {
     return null;
   }
 }
 
+// FUNCTION: when this trip was last saved for offline use (or null).
+var readTripOfflineMark = (tripId) => readTripOfflineInfo(tripId)?.savedAt || null;
+
+// FUNCTION: may the app download a trip's offline copy by itself right now?
+// Not without internet, not when the phone's "Data saver" is on, not on slow 2G.
+function canAutoSaveOffline() {
+  if (navigator.onLine === false) return false;
+  let c = navigator.connection;
+  return !(c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || "")));
+}
+
+// SETTING: an unchanged trip is saved again after 7 days (map pictures may change).
+var OFFLINE_REFRESH_MS = 6048e5;
+
 // FUNCTION: downloads what a trip needs without internet: the map pictures around the
 // route (zoom 8-11, at most 240), the photos of its places and the road route.
 // The service worker (sw.js) keeps them. Gives back the time it was saved.
-async function saveTripForOffline({ tripId, start, places, onProgress }) {
+async function saveTripForOffline({ tripId, start, places, onProgress, sig = "" }) {
   let points = [start, ...places],
     pad = 0.15,
     box = {
@@ -7560,7 +7673,7 @@ async function saveTripForOffline({ tripId, start, places, onProgress }) {
   await Promise.all(Array.from({ length: 4 }, worker));
   let savedAt = new Date().toISOString();
   try {
-    localStorage.setItem(`dte_offline_trip_${tripId}`, savedAt);
+    localStorage.setItem(`dte_offline_trip_${tripId}`, JSON.stringify({ savedAt, sig }));
   } catch {}
   return savedAt;
 }

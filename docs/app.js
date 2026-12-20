@@ -2768,6 +2768,14 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, accountN
     } catch {}
     window.scrollTo(0, 0);
   };
+  // Lets parts like the "Add to trip" window open a page (see openPage()).
+  let goToRef = (0, React.useRef)(goTo);
+  goToRef.current = goTo;
+  (0, React.useEffect)(() => {
+    let open = (e) => pages[e.detail?.page] && goToRef.current(e.detail.page, e.detail.params || {});
+    window.addEventListener("dte:open-page", open);
+    return () => window.removeEventListener("dte:open-page", open);
+  }, [pages]);
   if (error)
     return (0, JSX.jsxs)("div", {
       className: "flex min-h-screen flex-col items-center justify-center gap-3 p-6 text-center",
@@ -4903,32 +4911,45 @@ function Modal({ title, onClose, children, wide = false }) {
   );
 }
 
+// FUNCTION: opens another dashboard page from anywhere (e.g. from inside a pop-up).
+// The dashboard layout (DashboardShell) listens for this and changes the page.
+function openPage(page, params = {}) {
+  window.dispatchEvent(new CustomEvent("dte:open-page", { detail: { page, params } }));
+}
+
+// PART: "Add to trip" button. Adding a place opens the trip in the Itinerary builder,
+// so the traveller can check the start point (border post or own point) and the days.
+// A new trip is not saved straight away: the New trip page opens with the place in it,
+// and the traveller picks where they start before saving.
 function AddToTripButton({ placeId, compact = false }) {
-  let { data, actions, byId } = useStore(),
+  let { data, actions, byId, askLogin } = useStore(),
     [i, a] = (0, React.useState)(false),
     [k, m] = (0, React.useState)(""),
     p = byId?.[placeId],
     c = () => {
       a(false);
       m("");
+    },
+    // Opens the New trip page with this place already added.
+    startNewTrip = (name) => {
+      if (askLogin) return askLogin("Log in or register to plan a trip.");
+      c();
+      openPage("trips", {
+        newTrip: { name: name || `Trip to ${p?.name || "Lesotho"}`, stops: [placeId] },
+        notice: `${p?.name || "This place"} is in your new trip. Choose where you will start, then press Save trip.`,
+      });
+    },
+    // Opens a saved trip in the Itinerary builder.
+    openTrip = (tripId, notice) => {
+      c();
+      openPage("trips", { tripId, notice });
     };
   if (!data.trips.length)
     return (0, JSX.jsxs)(Button, {
       variant: "soft",
       size: compact ? "sm" : "md",
       className: "w-full",
-      onClick: () =>
-        actions.saveTrip(
-          {
-            name: "My Lesotho trip",
-            startId: "maseru-bridge",
-            days: 2,
-            dailyLimitMin: 480,
-            ordering: "auto",
-            stops: [placeId],
-          },
-          "New itinerary created. Open the Itinerary builder to plan it.",
-        ),
+      onClick: () => startNewTrip(),
       children: [(0, JSX.jsx)(Icon, { name: "plus", size: 16 }), "Start an itinerary"],
     });
   return (0, JSX.jsxs)(JSX.Fragment, {
@@ -4989,17 +5010,23 @@ function AddToTripButton({ placeId, compact = false }) {
                         ],
                       }),
                       o
-                        ? (0, JSX.jsx)("span", {
-                            className:
-                              "shrink-0 rounded-full bg-soft px-2.5 py-1 text-xs font-semibold text-navy",
-                            children: "Already added ✓",
+                        ? (0, JSX.jsx)(Button, {
+                            size: "sm",
+                            variant: "soft",
+                            onClick: () => openTrip(t.id),
+                            "aria-label": `Already added. Open ${t.name}`,
+                            children: "Added ✓ · Open",
                           })
                         : (0, JSX.jsx)(Button, {
                             size: "sm",
                             variant: "navy",
-                            onClick: () => {
-                              actions.addToTrip(t.id, placeId);
-                              c();
+                            onClick: async () => {
+                              let ok = await actions.addToTrip(t.id, placeId);
+                              ok !== false &&
+                                openTrip(
+                                  t.id,
+                                  `${p?.name || "The place"} was added. Check the start point and days below.`,
+                                );
                             },
                             children: "Add",
                           }),
@@ -5030,20 +5057,7 @@ function AddToTripButton({ placeId, compact = false }) {
                     (0, JSX.jsx)(Button, {
                       size: "sm",
                       variant: "soft",
-                      onClick: () => {
-                        actions.saveTrip(
-                          {
-                            name: k.trim() || "My Lesotho trip",
-                            startId: "maseru-bridge",
-                            days: 2,
-                            dailyLimitMin: 480,
-                            ordering: "auto",
-                            stops: [placeId],
-                          },
-                          "New trip created",
-                        );
-                        c();
-                      },
+                      onClick: () => startNewTrip(k.trim()),
                       children: "Create",
                     }),
                   ],
@@ -6418,7 +6432,8 @@ function TripEditor({ trip, onSaved }) {
     l(trip);
     v(false);
   }, [trip]);
-  let y = JSON.stringify(c) !== JSON.stringify(trip),
+  // A trip that was never saved (no id yet) can always be saved.
+  let y = !trip.id || JSON.stringify(c) !== JSON.stringify(trip),
     b = (e, t) => l((n) => ({ ...n, [e]: t })),
     x = startPointFor(c.startId, byId),
     te = c.stops.map((e) => byId[e]).filter(Boolean),
@@ -7137,13 +7152,36 @@ function TripsPage({ params = {} }) {
     // Trip waiting for "Delete this trip?" to be confirmed.
     [confirmDel, setConfirmDel] = (0, React.useState)(null),
     [r, s] = (0, React.useState)(params.tripId || null),
-    [i, a] = (0, React.useState)(false),
+    // Opened from "Add to trip": a new trip with the place already in it.
+    [prefill, setPrefill] = (0, React.useState)(params.newTrip || null),
+    // Short message shown above the trip (e.g. "… was added. Check the start point").
+    [notice, setNotice] = (0, React.useState)(params.notice || null),
+    [i, a] = (0, React.useState)(!!params.newTrip),
     o = r ? data.trips.find((e) => e.id === r) : null,
-    c = (0, React.useMemo)(() => newTrip(), [i]),
+    c = (0, React.useMemo)(() => ({ ...newTrip(), ...(prefill || {}) }), [i, prefill]),
     l = () => {
       a(false);
       s(null);
-    };
+      setPrefill(null);
+      setNotice(null);
+    },
+    noticeBox =
+      notice &&
+      (0, JSX.jsxs)("div", {
+        role: "status",
+        className: "mb-4 flex items-start gap-3 rounded-xl border border-green-200 bg-mint px-4 py-3 text-sm text-brand-dark",
+        children: [
+          (0, JSX.jsx)(Icon, { name: "pin", size: 18, className: "shrink-0" }),
+          (0, JSX.jsx)("span", { className: "min-w-0 flex-1 font-semibold", children: notice }),
+          (0, JSX.jsx)("button", {
+            type: "button",
+            onClick: () => setNotice(null),
+            "aria-label": "Hide message",
+            className: "shrink-0 font-bold",
+            children: "×",
+          }),
+        ],
+      });
   (0, React.useEffect)(() => {
     r && !data.trips.some((e) => e.id === r) && s(null);
   }, [data.trips, r]);
@@ -7160,6 +7198,7 @@ function TripsPage({ params = {} }) {
           title: "New trip",
           sub: "Pick places, set your days and daily time limit, then save.",
         }),
+        noticeBox,
         (0, JSX.jsx)(TripEditor, { trip: c, onSaved: l }),
       ],
     });
@@ -7176,6 +7215,7 @@ function TripsPage({ params = {} }) {
           title: o.name,
           sub: "Edit the stops, days and time limit. Changes are kept when you press Save trip.",
         }),
+        noticeBox,
         (0, JSX.jsx)(TripEditor, { trip: o }),
       ],
     });

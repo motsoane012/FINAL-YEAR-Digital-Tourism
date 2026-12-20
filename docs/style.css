@@ -663,6 +663,65 @@ button.w-10 {
   }
 }
 
+/* ---- "Install app": banner, buttons and iPhone steps ---- */
+.dte-install-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid #bbe3cb;
+  border-radius: 0.9rem;
+  background: var(--color-mint);
+  padding: 0.75rem 1rem;
+}
+/* Text takes the room; on a phone the buttons move to their own line. */
+.dte-install-banner > div:nth-of-type(1) {
+  flex: 1 1 220px;
+}
+.dte-install-banner > div:nth-of-type(2) {
+  margin-left: auto;
+}
+.dte-install-icon {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 10px;
+}
+.dte-install-later {
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+.dte-install-later:hover {
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--color-ink);
+}
+.dte-install-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.dte-install-steps {
+  list-style: decimal;
+  padding-left: 1.4rem;
+  line-height: 1.7;
+}
+.dte-share-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 6px;
+  background: var(--color-soft);
+  color: #2563eb;
+  font-size: 0.85em;
+}
+
 /* ---- Account menu (opens under the name button) ---- */
 .dte-account {
   position: relative;

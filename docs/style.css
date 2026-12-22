@@ -3259,12 +3259,6 @@ input:focus-visible {
   font-family: var(--font-sans);
   background: #e8ecef;
 }
-.dte-map[data-style="terrain"] .leaflet-container {
-  background: #ddd6c2;
-}
-.dte-map[data-style="satellite"] .leaflet-container {
-  background: #3a4633;
-}
 .dte-loading {
   z-index: 1001;
   background: #ffffff59;

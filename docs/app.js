@@ -1939,6 +1939,11 @@ function GuestStore({ onLogin, children }) {
 
 // Public landing view: Explore is the first screen; account access remains optional.
 function GuestDashboard({ onLogin, onRegister }) {
+  // Loads Lesotho's map pictures in the background, so the Map page opens at once.
+  (0, React.useEffect)(() => {
+    let t = setTimeout(prefetchMapTiles, 1200);
+    return () => clearTimeout(t);
+  }, []);
   let store = useStore(),
     // Top menu for visitors. Stay requests is not in the menu (it needs an account).
     nav = [
@@ -3552,40 +3557,6 @@ function nextTileServer(current) {
   return t >= 0 && t < TILE_SERVER_ORDER.length - 1 ? TILE_SERVER_ORDER[t + 1] : null;
 }
 
-// SETTING: map styles (Standard, Terrain, Satellite).
-var MAP_STYLES = {
-  standard: { label: "Standard" },
-  // Terrain used to come from OpenTopoMap, a volunteer server that was very slow.
-  // Esri's topographic map (hills shading, roads, place names) comes from a fast CDN.
-  terrain: {
-    label: "Terrain",
-    url: "https://services.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
-    maxNativeZoom: 17,
-    attribution: "Tiles &copy; Esri, HERE, Garmin, FAO, NOAA, USGS, OpenStreetMap contributors",
-  },
-  // Satellite photo with roads, borders and place names drawn on top ("hybrid"),
-  // so travellers can tell where they are. Without them it is just brown mountains.
-  satellite: {
-    label: "Satellite",
-    url: "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-    maxNativeZoom: 18,
-    attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics | Labels &copy; Esri, HERE, Garmin",
-    overlays: [
-      "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
-      "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
-    ],
-  },
-};
-
-// FUNCTION: checks if the screen is extra sharp.
-function isHighDpiScreen() {
-  try {
-    return (window.devicePixelRatio || 1) >= 2;
-  } catch {
-    return false;
-  }
-}
-
 // FUNCTION: works out which map picture (tile) holds a point.
 function tileXY(lat, lng, zoom) {
   let r = 2 ** zoom,
@@ -3599,12 +3570,10 @@ function tileXY(lat, lng, zoom) {
 // DATA: the box around Lesotho on the map.
 var LESOTHO_BOUNDS = { north: -28.5, south: -30.7, west: 27, east: 29.5 };
 
-// FUNCTION: lists the map pictures that cover Lesotho.
+// FUNCTION: lists the map pictures that cover Lesotho (or the given box).
+// The app has one map style (Standard), so "style" is always "standard".
 function lesothoTileUrls(style = "standard", zooms = [8, 9], box = LESOTHO_BOUNDS) {
-  let n =
-      style !== "standard" && MAP_STYLES[style]
-        ? MAP_STYLES[style]
-        : BASE_TILE_SERVERS[firstTileServer()],
+  let n = BASE_TILE_SERVERS[firstTileServer()],
     r = [];
   for (let e of zooms) {
     let t = tileXY(box.north, box.west, e),
@@ -3623,14 +3592,16 @@ function lesothoTileUrls(style = "standard", zooms = [8, 9], box = LESOTHO_BOUND
   return r;
 }
 
-// DATA: map styles already loaded.
-var prefetchedStyles = new Set();
+// DATA: true once Lesotho's map pictures have been asked for.
+var tilesPrefetched = false;
 
-// FUNCTION: loads the map pictures early so the map opens faster.
-function prefetchMapTiles(style = "standard") {
-  if (prefetchedStyles.has(style) || typeof Image > "u") return 0;
-  prefetchedStyles.add(style);
-  let t = lesothoTileUrls(style);
+// FUNCTION: loads the map pictures of Lesotho early (zoom 8 and 9, about 30 small
+// pictures), so the Map page opens at once. After the first visit the service worker
+// keeps them on the device, so this costs no data again.
+function prefetchMapTiles() {
+  if (tilesPrefetched || typeof Image > "u") return 0;
+  tilesPrefetched = true;
+  let t = lesothoTileUrls("standard");
   for (let e of t) {
     let t = new Image();
     t.referrerPolicy = "strict-origin-when-cross-origin";
@@ -6199,69 +6170,54 @@ var Tooltip = $n(
    ============================================================================================ */
 
 // PART: the map pictures (switches server if one fails).
-function BaseTileLayer({ style = "standard", onStyleFailed, onLoading }) {
+// Speed settings:
+// - one tile per spot, also on sharp (retina) screens: "detectRetina" would load 4 times
+//   as many pictures, which made the map slow on phones and laptops
+// - keepBuffer 4: keeps the pictures just outside the view, so dragging shows no grey
+// - updateWhenZooming false: new pictures load once a zoom ends, not on every step
+function BaseTileLayer({ onLoading }) {
   let [r, i] = (0, React.useState)(firstTileServer),
     a = (0, React.useRef)(0),
-    o = style === "standard" ? null : MAP_STYLES[style],
-    s = o || BASE_TILE_SERVERS[r],
+    s = BASE_TILE_SERVERS[r],
     c = (0, React.useMemo)(
       () => ({
         loading: () => onLoading?.(true),
         load: () => onLoading?.(false),
         tileerror: () => {
+          // Three failed pictures: try the next map server.
           if (((a.current += 1), !(a.current < 3))) {
-            if (((a.current = 0), o)) onStyleFailed?.(style);
-            else {
-              let e = nextTileServer(r);
-              e && i(e);
-            }
+            a.current = 0;
+            let e = nextTileServer(r);
+            e && i(e);
           }
         },
       }),
-      [r, o, style, onStyleFailed, onLoading],
+      [r, onLoading],
     );
-  // Extra see-through layers on top (roads and names on the satellite photo).
-  let overlays = (o?.overlays || []).map((url) =>
-    (0, JSX.jsx)(
-      TileLayer,
-      {
-        url,
-        maxZoom: 19,
-        maxNativeZoom: s.maxNativeZoom || 18,
-        keepBuffer: 2,
-        updateWhenZooming: false,
-        zIndex: 2,
-        referrerPolicy: "strict-origin-when-cross-origin",
-      },
-      url,
-    ),
-  );
-  let base = (0, JSX.jsx)(
+  return (0, JSX.jsx)(
     TileLayer,
     {
       url: s.url,
       attribution: s.attribution,
       maxZoom: 19,
-      maxNativeZoom: s.maxNativeZoom || s.maxZoom || 19,
+      maxNativeZoom: s.maxZoom || 19,
       subdomains: s.subdomains || "abc",
-      // Sharp screens get extra-sharp tiles only on the Standard map. On Terrain and
-      // Satellite this would load 4 times as many (big) pictures and feel slow.
-      detectRetina: !o && isHighDpiScreen(),
-      keepBuffer: 2,
+      keepBuffer: 4,
       updateWhenZooming: false,
       referrerPolicy: "strict-origin-when-cross-origin",
       eventHandlers: c,
     },
-    o ? style : r,
+    r,
   );
-  return overlays.length ? (0, JSX.jsxs)(JSX.Fragment, { children: [base, ...overlays] }) : base;
 }
 
 // DATA: middle of Lesotho (where the map starts).
 var LESOTHO_CENTER = [-29.55, 28.25];
 
-// SETTING: name used to remember the chosen map style.
-var MAP_STYLE_KEY = "dte_map_style";
+// Older versions remembered a chosen map style (Terrain / Satellite); not used any more.
+try {
+  localStorage.removeItem("dte_map_style");
+} catch {}
 
 // DATA: small symbols inside the pins.
 var CATEGORY_PIN_SHAPES = {
@@ -6365,28 +6321,7 @@ function MapView({
     c = (0, React.useRef)(null),
     l = (0, React.useRef)(null),
     [u, d] = (0, React.useState)(false),
-    [f, p] = (0, React.useState)(null),
-    [m, h] = (0, React.useState)(false),
-    [g, v] = (0, React.useState)(() => {
-      try {
-        let e = localStorage.getItem(MAP_STYLE_KEY);
-        return MAP_STYLES[e] ? e : "standard";
-      } catch {
-        return "standard";
-      }
-    }),
-    y = (e) => {
-      prefetchMapTiles(e);
-      v(e);
-      p(null);
-      try {
-        localStorage.setItem(MAP_STYLE_KEY, e);
-      } catch {}
-    },
-    b = (0, React.useCallback)((e) => {
-      v("standard");
-      p(`${MAP_STYLES[e].label} map could not be loaded. Showing the standard map.`);
-    }, []);
+    [m, h] = (0, React.useState)(false);
   return (
     (0, React.useEffect)(() => {
       let e = (t) => {
@@ -6407,7 +6342,6 @@ function MapView({
     }, [u]),
     (0, JSX.jsxs)("div", {
       ref: c,
-      "data-style": g,
       style: u
         ? {
             position: "fixed",
@@ -6436,7 +6370,7 @@ function MapView({
           className: "h-full w-full",
           attributionControl: true,
           children: [
-            (0, JSX.jsx)(BaseTileLayer, { style: g, onStyleFailed: b, onLoading: h }),
+            (0, JSX.jsx)(BaseTileLayer, { onLoading: h }),
             (0, JSX.jsx)(ScaleControl, { position: "bottomleft", imperial: false }),
             (0, JSX.jsx)(KeepMapRef, { mapRef: l }),
             fit && (0, JSX.jsx)(FitMapToPoints, { points: fit }),
@@ -6508,29 +6442,6 @@ function MapView({
         (0, JSX.jsxs)("div", {
           className: "absolute right-3 top-3 z-[1000] flex flex-col items-end gap-2",
           children: [
-            (0, JSX.jsx)("div", {
-              className:
-                "flex overflow-hidden rounded-lg bg-white text-xs font-semibold shadow-md ring-1 ring-black/10",
-              role: "radiogroup",
-              "aria-label": "Map style",
-              children: Object.entries(MAP_STYLES).map(([e, t]) =>
-                (0, JSX.jsx)(
-                  "button",
-                  {
-                    type: "button",
-                    role: "radio",
-                    "aria-checked": g === e,
-                    onClick: () => y(e),
-                    // Starts loading that style's pictures as soon as the mouse is on the button.
-                    onMouseEnter: () => prefetchMapTiles(e),
-                    onFocus: () => prefetchMapTiles(e),
-                    className: `px-3 py-2 ${g === e ? "bg-navy text-white" : "text-gray-700 hover:bg-soft"}`,
-                    children: t.label,
-                  },
-                  e,
-                ),
-              ),
-            }),
             (0, JSX.jsx)("button", {
               type: "button",
               onClick: () => d((e) => !e),
@@ -6587,13 +6498,6 @@ function MapView({
             className: "dte-loading",
             role: "status",
             "aria-label": "Loading map",
-          }),
-        f &&
-          (0, JSX.jsx)("p", {
-            role: "status",
-            className:
-              "absolute bottom-10 left-1/2 z-[1000] w-max max-w-[85%] -translate-x-1/2 rounded-lg bg-ink px-3 py-2 text-center text-xs font-semibold text-white shadow-md",
-            children: f,
           }),
       ],
     })
@@ -11359,13 +11263,7 @@ function UsersPage() {
 function TravellerDashboard({ onLogout }) {
   let t = useStore();
   (0, React.useEffect)(() => {
-    let e = setTimeout(() => {
-      let e = "standard";
-      try {
-        e = localStorage.getItem("dte_map_style") || "standard";
-      } catch {}
-      prefetchMapTiles(e);
-    }, 1200);
+    let e = setTimeout(prefetchMapTiles, 1200);
     return () => clearTimeout(e);
   }, []);
   // Top menu: Attractions, Places to stay, Map, Plan a trip.

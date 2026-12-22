@@ -9,7 +9,7 @@
    Change VERSION when you change this file, so phones pick up the new one.
    ######################################################################################## */
 
-var VERSION = "2026-12-21e";
+var VERSION = "2026-12-22a";
 var SHELL_CACHE = "dte-shell-" + VERSION;
 var TILE_CACHE = "dte-tiles";
 var PHOTO_CACHE = "dte-photos";
@@ -49,6 +49,22 @@ self.addEventListener("activate", function (event) {
               return caches.delete(key);
             }),
         );
+      })
+      .then(function () {
+        // The app has only the Standard map now: remove saved Terrain / Satellite pictures.
+        return caches.open(TILE_CACHE).then(function (cache) {
+          return cache.keys().then(function (keys) {
+            return Promise.all(
+              keys
+                .filter(function (req) {
+                  return !/tile\.openstreetmap/.test(req.url);
+                })
+                .map(function (req) {
+                  return cache.delete(req);
+                }),
+            );
+          });
+        });
       })
       .then(function () {
         return self.clients.claim();
@@ -125,7 +141,7 @@ self.addEventListener("fetch", function (event) {
   }
 
   // Map pictures.
-  if (/tile\.openstreetmap|tile\.opentopomap|arcgisonline\.com|basemaps\.cartocdn|tile\.osm/.test(url.hostname + url.pathname)) {
+  if (/tile\.openstreetmap/.test(url.hostname)) {
     event.respondWith(cacheFirst(request, TILE_CACHE));
     return;
   }

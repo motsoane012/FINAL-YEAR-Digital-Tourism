@@ -3407,7 +3407,6 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, accountN
           className: "dte-side-user",
           children: [
             (0, JSX.jsx)(InstallButton, { className: "dte-sidenav-link" }),
-            (0, JSX.jsx)(FullscreenButton, { className: "dte-sidenav-link" }),
             (0, JSX.jsxs)("button", {
               type: "button",
               onClick: () => goTo("profile"),
@@ -3483,7 +3482,6 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, accountN
               children: guest
                 ? [
                     (0, JSX.jsx)(InstallButton, {}, "install"),
-                    (0, JSX.jsx)(FullscreenButton, {}, "fullscreen"),
                     (0, JSX.jsx)("button", {
                       type: "button",
                       onClick: onLogin,

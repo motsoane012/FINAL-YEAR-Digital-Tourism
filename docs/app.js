@@ -6800,8 +6800,8 @@ var newTrip = () => ({
   name: "New trip",
   startId: "maseru-bridge",
   startDate: "",
-  days: 2,
-  dailyLimitMin: 480,
+  days: null, // chosen by the traveller (empty at first)
+  dailyLimitMin: null, // chosen by the traveller (empty at first)
   ordering: "auto",
   stops: [],
 });
@@ -6838,6 +6838,24 @@ var formatTripDate = (isoDate) =>
   formatDate(isoDate, { weekday: "short", day: "numeric", month: "short" });
 
 // PART: trip editor (pick places, days and time limit; see the day-by-day plan and map).
+// A new trip starts with "Number of days" and "Daily time limit" empty. Until they are
+// chosen, the plan uses 8 hours a day and suggests how many days the places need.
+var TRIP_DAY_LIMIT_MIN = 480;
+var MAX_TRIP_DAYS = 14;
+
+// FUNCTION: plans the trip with as few days as needed to fit every place. Stops adding
+// days when one more day does not fit anything more (e.g. a place too far for one day).
+function planWithAutoDays({ start, stops, stays, strategy, dailyLimitMin = TRIP_DAY_LIMIT_MIN }) {
+  let best = null;
+  for (let days = 1; days <= MAX_TRIP_DAYS; days++) {
+    let plan = planItinerary({ start, stops, days, dailyLimitMin, stays, strategy });
+    if (best && plan.unscheduled.length >= best.unscheduled.length) break;
+    best = plan;
+    if (!plan.unscheduled.length) break;
+  }
+  return best;
+}
+
 function TripEditor({ trip, onSaved }) {
   let { byId, attractions, stays, data, actions, roadTimes } = useStore(),
     [c, l] = (0, React.useState)(trip),
@@ -6851,6 +6869,8 @@ function TripEditor({ trip, onSaved }) {
     [pinMsg, setPinMsg] = (0, React.useState)(""),
     // Print sheet and "save for offline" progress.
     [printing, setPrinting] = (0, React.useState)(false),
+    // "Save & print PDF": the "saved" step (which may close the editor) waits for printing.
+    savedAfterPrint = (0, React.useRef)(false),
     [offlineSave, setOfflineSave] = (0, React.useState)(() => ({ status: "idle", savedAt: readTripOfflineMark(trip.id) }));
   (0, React.useEffect)(() => {
     l(trip);
@@ -6859,7 +6879,13 @@ function TripEditor({ trip, onSaved }) {
   // Opens the browser's print window once the print sheet is on the page.
   (0, React.useEffect)(() => {
     if (!printing) return;
-    let done = () => setPrinting(false),
+    let done = () => {
+        setPrinting(false);
+        if (savedAfterPrint.current) {
+          savedAfterPrint.current = false;
+          onSaved?.();
+        }
+      },
       gone = false;
     window.addEventListener("afterprint", done);
     // Waits for the map pictures of the printed route map (at most 6 seconds; offline
@@ -6879,17 +6905,19 @@ function TripEditor({ trip, onSaved }) {
     b = (e, t) => l((n) => ({ ...n, [e]: t })),
     x = startPointFor(c.startId, byId),
     te = c.stops.map((e) => byId[e]).filter(Boolean),
+    limit = c.dailyLimitMin || TRIP_DAY_LIMIT_MIN,
+    // Days the places need with this daily limit (shown as a suggestion).
+    suggested = (0, React.useMemo)(
+      () => planWithAutoDays({ start: x, stops: te, stays, strategy: c.ordering, dailyLimitMin: limit }),
+      [c.stops, c.startId, c.ordering, limit, stays, roadTimes.version],
+    ),
+    suggestedDays = Math.max(1, suggested.days.length),
     ne = (0, React.useMemo)(
       () =>
-        planItinerary({
-          start: x,
-          stops: te,
-          days: c.days,
-          dailyLimitMin: c.dailyLimitMin,
-          stays,
-          strategy: c.ordering,
-        }),
-      [c, stays, roadTimes.version],
+        c.days
+          ? planItinerary({ start: x, stops: te, days: c.days, dailyLimitMin: limit, stays, strategy: c.ordering })
+          : suggested,
+      [c, suggested, stays, roadTimes.version],
     ),
     S = (0, React.useMemo)(
       () => [
@@ -6982,8 +7010,16 @@ function TripEditor({ trip, onSaved }) {
       p("");
     },
     w = () => l((e) => ({ ...e, stops: ne.ordered.map((e) => e.id), ordering: "manual" })),
-    ce = async () => {
-      (await actions.saveTrip(c)) && onSaved?.();
+    tripDays = c.days || suggestedDays,
+    // Both choices are needed before saving.
+    missingChoice = !c.days || !c.dailyLimitMin,
+    tripToSave = { ...c, days: tripDays, dailyLimitMin: limit },
+    ce = async (print = false) => {
+      if (!(await actions.saveTrip(tripToSave))) return;
+      if (print) {
+        savedAfterPrint.current = true;
+        setPrinting(true);
+      } else onSaved?.();
     },
     T = data.profile.vehicle === "4x4" ? [] : te.filter((e) => e.access === "4x4");
   return (0, JSX.jsxs)("div", {
@@ -7006,10 +7042,18 @@ function TripEditor({ trip, onSaved }) {
                   }),
                 }),
               }),
+              y &&
+                te.length > 0 &&
+                (0, JSX.jsxs)(Button, {
+                  variant: "navy",
+                  onClick: () => ce(true),
+                  disabled: !c.name.trim() || missingChoice || printing,
+                  children: [(0, JSX.jsx)(Icon, { name: "print", size: 17 }), printing ? "Preparing PDF…" : "Save & print PDF"],
+                }),
               (0, JSX.jsx)(Button, {
-                onClick: ce,
-                disabled: !y || !c.name.trim(),
-                children: y ? "Save trip" : "Saved",
+                onClick: () => ce(false),
+                disabled: !y || !c.name.trim() || missingChoice || printing,
+                children: y ? "Save only" : "Saved",
               }),
               trip.id &&
                 (g
@@ -7035,6 +7079,12 @@ function TripEditor({ trip, onSaved }) {
                     })),
             ],
           }),
+          y &&
+            missingChoice &&
+            (0, JSX.jsx)("p", {
+              className: "-mt-2 text-sm text-amber-800",
+              children: "Choose the number of days and the daily time limit to save this trip.",
+            }),
           // Print and offline buttons (work on the plan as it is shown now).
           te.length > 0 &&
             (0, JSX.jsxs)("div", {
@@ -7112,31 +7162,56 @@ function TripEditor({ trip, onSaved }) {
                   onChange: (e) => b("startDate", e.target.value),
                 }),
               }),
-              (0, JSX.jsx)(Field, {
-                label: "Number of days",
-                children: (0, JSX.jsx)("select", {
-                  className: INPUT_CLASS,
-                  value: c.days,
-                  onChange: (e) => b("days", Number(e.target.value)),
-                  children: [1, 2, 3, 4, 5, 6, 7].map((e) =>
-                    (0, JSX.jsxs)(
-                      "option",
-                      { value: e, children: [e, " day", e > 1 ? "s" : ""] },
-                      e,
-                    ),
-                  ),
-                }),
+              (0, JSX.jsxs)("div", {
+                children: [
+                  (0, JSX.jsx)(Field, {
+                    label: "Number of days",
+                    children: (0, JSX.jsxs)("select", {
+                      className: `${INPUT_CLASS} ${c.days ? "" : "text-muted"}`,
+                      value: c.days || "",
+                      onChange: (e) => b("days", Number(e.target.value) || null),
+                      children: [
+                        (0, JSX.jsx)("option", { value: "", disabled: true, children: "Choose days" }, "none"),
+                        ...[1, 2, 3, 4, 5, 6, 7].map((e) =>
+                          (0, JSX.jsxs)("option", { value: e, children: [e, " day", e > 1 ? "s" : ""] }, e),
+                        ),
+                      ],
+                    }),
+                  }),
+                  te.length > 0 &&
+                    c.days !== suggestedDays &&
+                    suggestedDays <= 7 &&
+                    (0, JSX.jsxs)("p", {
+                      className: "mt-1 text-xs text-muted",
+                      children: [
+                        "Your places need about ",
+                        suggestedDays,
+                        " day",
+                        suggestedDays > 1 ? "s" : "",
+                        ". ",
+                        (0, JSX.jsx)("button", {
+                          type: "button",
+                          className: "font-semibold text-navy hover:underline",
+                          onClick: () => b("days", suggestedDays),
+                          children: `Use ${suggestedDays}`,
+                        }),
+                      ],
+                    }),
+                ],
               }),
               (0, JSX.jsx)(Field, {
                 label: "Daily time limit",
                 hint: "(driving + visits)",
-                children: (0, JSX.jsx)("select", {
-                  className: INPUT_CLASS,
-                  value: c.dailyLimitMin,
-                  onChange: (e) => b("dailyLimitMin", Number(e.target.value)),
-                  children: [4, 5, 6, 7, 8, 9, 10].map((e) =>
-                    (0, JSX.jsxs)("option", { value: e * 60, children: [e, " hours"] }, e),
-                  ),
+                children: (0, JSX.jsxs)("select", {
+                  className: `${INPUT_CLASS} ${c.dailyLimitMin ? "" : "text-muted"}`,
+                  value: c.dailyLimitMin || "",
+                  onChange: (e) => b("dailyLimitMin", Number(e.target.value) || null),
+                  children: [
+                    (0, JSX.jsx)("option", { value: "", disabled: true, children: "Choose hours a day" }, "none"),
+                    ...[4, 5, 6, 7, 8, 9, 10].map((e) =>
+                      (0, JSX.jsxs)("option", { value: e * 60, children: [e, " hours"] }, e),
+                    ),
+                  ],
                 }),
               }),
             ],
@@ -7337,9 +7412,20 @@ function TripEditor({ trip, onSaved }) {
       }),
       (0, JSX.jsxs)("div", {
         children: [
-          (0, JSX.jsx)("h2", {
-            className: "mb-3 font-display text-lg font-bold",
-            children: "Day-by-day plan",
+          (0, JSX.jsxs)("div", {
+            className: "mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1",
+            children: [
+              (0, JSX.jsx)("h2", {
+                className: "font-display text-lg font-bold",
+                children: te.length ? `Day-by-day plan · ${ne.days.length} day${ne.days.length > 1 ? "s" : ""}` : "Day-by-day plan",
+              }),
+              te.length > 0 &&
+                missingChoice &&
+                (0, JSX.jsx)("span", {
+                  className: "text-sm text-muted",
+                  children: `Preview${c.days ? "" : " with the days your places need"}${c.dailyLimitMin ? "" : ", 8 hours a day"} — choose your own above.`,
+                }),
+            ],
           }),
           ne.unscheduled.length > 0 &&
             (0, JSX.jsxs)("p", {
@@ -7347,13 +7433,9 @@ function TripEditor({ trip, onSaved }) {
                 "mb-3 flex gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900",
               children: [
                 (0, JSX.jsx)(Icon, { name: "warn", size: 18, className: "mt-0.5 shrink-0" }),
-                "Doesn’t fit in ",
-                c.days,
-                " day",
-                c.days > 1 ? "s" : "",
-                ": ",
-                ne.unscheduled.map((e) => e.name).join(", "),
-                ". Add a day or raise the daily limit.",
+                ...(c.days
+                  ? ["Doesn’t fit in ", c.days, " day", c.days > 1 ? "s" : "", ": ", ne.unscheduled.map((e) => e.name).join(", "), ". Add a day or raise the daily limit."]
+                  : [`Can’t fit into a ${formatMinutes(limit)} day: `, ne.unscheduled.map((e) => e.name).join(", "), ". It is too far from the rest of the trip — raise the daily limit or choose a start point closer to it."]),
               ],
             }),
           (0, JSX.jsx)("div", {
@@ -7361,7 +7443,7 @@ function TripEditor({ trip, onSaved }) {
             children: ne.days.map((e) => {
               let t = c.startDate ? addDays(c.startDate, e.day - 1) : null,
                 n = e.driveMin + e.visitMin,
-                r = n > c.dailyLimitMin;
+                r = n > limit;
               return (0, JSX.jsxs)(
                 Card,
                 {
@@ -7488,7 +7570,7 @@ function TripEditor({ trip, onSaved }) {
                           "Total ",
                           formatMinutes(n),
                           " of ",
-                          formatMinutes(c.dailyLimitMin),
+                          formatMinutes(limit),
                           r ? " · long day" : "",
                         ],
                       }),
@@ -7539,7 +7621,7 @@ function TripEditor({ trip, onSaved }) {
           }),
         }),
       printing &&
-        (0, JSX.jsx)(TripPrintSheet, { trip: c, plan: ne, start: x, bookings: data.bookings, approx: C, route: u }),
+        (0, JSX.jsx)(TripPrintSheet, { trip: tripToSave, plan: ne, start: x, bookings: data.bookings, approx: C, route: u }),
     ],
   });
 }
@@ -8112,7 +8194,7 @@ function TripsPage({ params = {} }) {
         }),
         (0, JSX.jsx)(PageHeader, {
           title: "New trip",
-          sub: "Pick places, set your days and daily time limit, then save.",
+          sub: "Pick places, choose your days and daily time limit, then save.",
         }),
         noticeBox,
         (0, JSX.jsx)(TripEditor, { trip: c, onSaved: l }),

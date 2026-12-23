@@ -6702,10 +6702,17 @@ function TripEditor({ trip, onSaved }) {
   // Opens the browser's print window once the print sheet is on the page.
   (0, React.useEffect)(() => {
     if (!printing) return;
-    let done = () => setPrinting(false);
+    let done = () => setPrinting(false),
+      gone = false;
     window.addEventListener("afterprint", done);
-    let t = setTimeout(() => window.print(), 50);
+    // Waits for the map pictures of the printed route map (at most 6 seconds; offline
+    // they come from the phone's saved copy), then opens the print window.
+    let t = setTimeout(async () => {
+      await waitForImages(document.querySelector(".dte-print-sheet"));
+      gone || window.print();
+    }, 60);
     return () => {
+      gone = true;
       clearTimeout(t);
       window.removeEventListener("afterprint", done);
     };
@@ -6880,7 +6887,8 @@ function TripEditor({ trip, onSaved }) {
                   type: "button",
                   className: "dte-tool-btn",
                   onClick: () => setPrinting(true),
-                  children: [(0, JSX.jsx)(Icon, { name: "print", size: 17 }), "Print / PDF"],
+                  disabled: printing,
+                  children: [(0, JSX.jsx)(Icon, { name: "print", size: 17 }), printing ? "Preparing map…" : "Print / PDF"],
                 }),
                 trip.id &&
                   (0, JSX.jsxs)("button", {
@@ -7374,7 +7382,7 @@ function TripEditor({ trip, onSaved }) {
           }),
         }),
       printing &&
-        (0, JSX.jsx)(TripPrintSheet, { trip: c, plan: ne, start: x, bookings: data.bookings, approx: C }),
+        (0, JSX.jsx)(TripPrintSheet, { trip: c, plan: ne, start: x, bookings: data.bookings, approx: C, route: u }),
     ],
   });
 }
@@ -7387,9 +7395,194 @@ function stayStatusText(bookings, stayId) {
   return list.some((b) => b.status === "confirmed") ? "Booked ✓" : list.length ? "Requested (waiting)" : "";
 }
 
+// FUNCTION: map position (in pixels of the whole world map) of a point at a zoom level.
+function worldPixel(lat, lng, zoom) {
+  let size = 256 * 2 ** zoom,
+    rad = (Math.max(-85, Math.min(85, lat)) * Math.PI) / 180;
+  return {
+    x: ((lng + 180) / 360) * size,
+    y: ((1 - Math.log(Math.tan(Math.PI / 4 + rad / 2)) / Math.PI) / 2) * size,
+  };
+}
+
+// FUNCTION: keeps at most "max" points of a long route line (enough for a printed map).
+function thinLine(line, max = 600) {
+  if (line.length <= max) return line;
+  let step = line.length / max,
+    out = [];
+  for (let i = 0; i < line.length; i += step) out.push(line[Math.floor(i)]);
+  out.push(line[line.length - 1]);
+  return out;
+}
+
+// PART: a still map picture of the trip for the printed plan: map tiles with the route
+// drawn on top (S = start, 1, 2, 3 = places in visit order, green dots = overnight stays).
+// A live map (Leaflet) does not print well, so this is plain pictures plus a drawing.
+function StaticRouteMap({ start, stops, stays = [], line, width = 680, height = 380 }) {
+  let points = [start, ...stops, ...stays].filter(Boolean);
+  if (points.length < 2) return null;
+  let path = line && line.length > 1 ? thinLine(line) : [start, ...stops].map((p) => [p.lat, p.lng]),
+    all = [...points.map((p) => [p.lat, p.lng]), ...path],
+    lats = all.map((p) => p[0]),
+    lngs = all.map((p) => p[1]),
+    north = Math.max(...lats),
+    south = Math.min(...lats),
+    west = Math.min(...lngs),
+    east = Math.max(...lngs),
+    pad = 40,
+    zoom = 6;
+  // The closest zoom at which the whole trip still fits in the picture.
+  for (let z = 13; z >= 5; z--) {
+    let a = worldPixel(north, west, z),
+      b = worldPixel(south, east, z);
+    if (b.x - a.x <= width - 2 * pad && b.y - a.y <= height - 2 * pad) {
+      zoom = z;
+      break;
+    }
+  }
+  let mid = worldPixel((north + south) / 2, (west + east) / 2, zoom),
+    left = mid.x - width / 2,
+    top = mid.y - height / 2,
+    at = (lat, lng) => {
+      let p = worldPixel(lat, lng, zoom);
+      return { x: Math.round((p.x - left) * 10) / 10, y: Math.round((p.y - top) * 10) / 10 };
+    },
+    server = BASE_TILE_SERVERS[firstTileServer()],
+    max = 2 ** zoom,
+    tiles = [];
+  for (let tx = Math.floor(left / 256); tx <= Math.floor((left + width) / 256); tx++)
+    for (let ty = Math.floor(top / 256); ty <= Math.floor((top + height) / 256); ty++) {
+      if (ty < 0 || ty >= max) continue;
+      let wx = ((tx % max) + max) % max;
+      tiles.push({
+        key: `${tx}-${ty}`,
+        src: server.url
+          .replace("{s}", "abc"[(wx + ty) % 3])
+          .replace("{z}", zoom)
+          .replace("{x}", wx)
+          .replace("{y}", ty),
+        left: Math.round(tx * 256 - left),
+        top: Math.round(ty * 256 - top),
+      });
+    }
+  let d = path.map(([lat, lng], i) => {
+      let p = at(lat, lng);
+      return `${i ? "L" : "M"}${p.x} ${p.y}`;
+    }).join(""),
+    s0 = at(start.lat, start.lng);
+  return (0, JSX.jsxs)("div", {
+    className: "dte-print-map",
+    style: { width: `${width}px`, height: `${height}px` },
+    children: [
+      tiles.map((t) =>
+        (0, JSX.jsx)(
+          "img",
+          {
+            src: t.src,
+            alt: "",
+            width: 256,
+            height: 256,
+            referrerPolicy: "strict-origin-when-cross-origin",
+            style: { left: `${t.left}px`, top: `${t.top}px` },
+          },
+          t.key,
+        ),
+      ),
+      (0, JSX.jsxs)("svg", {
+        width,
+        height,
+        viewBox: `0 0 ${width} ${height}`,
+        role: "img",
+        "aria-label": "Map of the trip route",
+        children: [
+          (0, JSX.jsx)("path", { d, fill: "none", stroke: "#ffffff", strokeWidth: 8, strokeLinecap: "round", strokeLinejoin: "round" }),
+          (0, JSX.jsx)("path", {
+            d,
+            fill: "none",
+            stroke: "#0B7A3B",
+            strokeWidth: 4.5,
+            strokeLinecap: "round",
+            strokeLinejoin: "round",
+            strokeDasharray: line && line.length > 1 ? undefined : "8 7",
+          }),
+          stays.map((p, i) => {
+            let q = at(p.lat, p.lng),
+              taken = [s0, ...stops.map((t) => at(t.lat, t.lng))];
+            // A lodge right next to a numbered stop is moved a little to the side, so both show.
+            if (taken.some((t) => Math.abs(t.x - q.x) < 20 && Math.abs(t.y - q.y) < 20))
+              q = { x: q.x + 19, y: q.y - 15 };
+            return (0, JSX.jsxs)(
+              "g",
+              {
+                children: [
+                  (0, JSX.jsx)("rect", { x: q.x - 9, y: q.y - 9, width: 18, height: 18, rx: 5, fill: "#0B7A3B", stroke: "#fff", strokeWidth: 2.5 }),
+                  (0, JSX.jsx)("circle", { cx: q.x, cy: q.y, r: 3, fill: "#fff" }),
+                ],
+              },
+              `stay${i}`,
+            );
+          }),
+          stops.map((p, i) => {
+            let q = at(p.lat, p.lng);
+            return (0, JSX.jsxs)(
+              "g",
+              {
+                children: [
+                  (0, JSX.jsx)("circle", { cx: q.x, cy: q.y, r: 12, fill: "#0A2A66", stroke: "#fff", strokeWidth: 2.5 }),
+                  (0, JSX.jsx)("text", {
+                    x: q.x,
+                    y: q.y + 4.5,
+                    textAnchor: "middle",
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    fill: "#fff",
+                    fontFamily: "Inter, Arial, sans-serif",
+                    children: i + 1,
+                  }),
+                ],
+              },
+              `stop${i}`,
+            );
+          }),
+          (0, JSX.jsx)("circle", { cx: s0.x, cy: s0.y, r: 13, fill: "#C2410C", stroke: "#fff", strokeWidth: 2.5 }),
+          (0, JSX.jsx)("text", {
+            x: s0.x,
+            y: s0.y + 4.5,
+            textAnchor: "middle",
+            fontSize: 12.5,
+            fontWeight: 800,
+            fill: "#fff",
+            fontFamily: "Inter, Arial, sans-serif",
+            children: "S",
+          }),
+        ],
+      }),
+      (0, JSX.jsx)("span", { className: "dte-print-map-credit", children: "© OpenStreetMap contributors" }),
+    ],
+  });
+}
+
+// FUNCTION: waits until the pictures inside a box have loaded (or failed), at most "ms".
+function waitForImages(box, ms = 6000) {
+  let imgs = [...(box?.querySelectorAll("img") || [])].filter((i) => !i.complete);
+  if (!imgs.length) return Promise.resolve();
+  return Promise.race([
+    Promise.all(
+      imgs.map(
+        (i) =>
+          new Promise((done) => {
+            i.addEventListener("load", done, { once: true });
+            i.addEventListener("error", done, { once: true });
+          }),
+      ),
+    ),
+    new Promise((done) => setTimeout(done, ms)),
+  ]);
+}
+
 // PART: the printable trip plan. Only visible when printing (see .dte-print-sheet in
 // style.css). "Save as PDF" in the print window turns it into a PDF.
-function TripPrintSheet({ trip, plan, start, bookings, approx = "" }) {
+function TripPrintSheet({ trip, plan, start, bookings, approx = "", route }) {
   let places = plan.days.flatMap((d) => d.stops.map((s) => s.place)),
     needs4x4 = places.filter((p) => String(p.access || "").startsWith("4x4"));
   return ReactDOM.createPortal(
@@ -7422,6 +7615,32 @@ function TripPrintSheet({ trip, plan, start, bookings, approx = "" }) {
               needs4x4.length + (/4×4/.test(start.note || "") ? 1 : 0) > 1
                 ? " need or advise a 4×4 vehicle."
                 : " needs or advises a 4×4 vehicle.",
+            ],
+          }),
+        places.length > 0 &&
+          (0, JSX.jsxs)("section", {
+            className: "dte-print-route",
+            children: [
+              (0, JSX.jsx)(StaticRouteMap, {
+                start,
+                stops: places,
+                stays: plan.days.map((d) => d.stay?.place).filter(Boolean),
+                line: route?.status === "ok" ? route.line : null,
+              }),
+              (0, JSX.jsxs)("p", {
+                className: "dte-print-legend",
+                children: [
+                  (0, JSX.jsx)("span", { className: "dte-key is-start", children: "S" }),
+                  " Start  ",
+                  (0, JSX.jsx)("span", { className: "dte-key is-stop", children: "1" }),
+                  " Places, in visit order  ",
+                  (0, JSX.jsx)("span", { className: "dte-key is-stay" }),
+                  " Overnight stay  ·  ",
+                  route?.status === "ok"
+                    ? `Road route: ${route.km} km, about ${formatMinutes(route.minutes)} of driving`
+                    : "Dashed line: order of the stops (road route not loaded)",
+                ],
+              }),
             ],
           }),
         plan.days.map((day) =>

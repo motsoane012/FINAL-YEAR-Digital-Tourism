@@ -2177,6 +2177,8 @@ var ICON_SHAPES = {
   up: (0, JSX.jsx)("path", { d: "M12 19V5M6 11l6-6 6 6" }),
   down: (0, JSX.jsx)("path", { d: "M12 5v14M6 13l6 6 6-6" }),
   x: (0, JSX.jsx)("path", { d: "M6 6l12 12M18 6L6 18" }),
+  expand: (0, JSX.jsx)("path", { d: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" }),
+  shrink: (0, JSX.jsx)("path", { d: "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" }),
   logout: (0, JSX.jsxs)(JSX.Fragment, {
     children: [
       (0, JSX.jsx)("path", { d: "M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4" }),
@@ -2848,12 +2850,16 @@ var installState = {
 var installChanged = () => installState.listeners.forEach((f) => f());
 
 // FUNCTION: is the app already running as an installed app?
+var launchedAsApp = false;
 var isInstalledApp = () => {
+  if (launchedAsApp) return true;
   try {
-    return window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-  } catch {
-    return false;
-  }
+    launchedAsApp =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      window.matchMedia("(display-mode: window-controls-overlay)").matches ||
+      navigator.standalone === true;
+  } catch {}
+  return launchedAsApp;
 };
 
 // FUNCTION: is this an iPhone or iPad (which install from Safari's Share menu)?
@@ -2981,6 +2987,157 @@ async function runInstall(install, apple, setSteps) {
 
 // PART: "Install app" button (desktop top bar for visitors, side menu when logged in).
 // iconOnly = small round button for the phone's top bar (always there until installed).
+// START: full screen for the installed app on a computer. The app goes full screen at the
+// first click or key press (browsers only allow full screen after the user does something).
+// Moving the mouse to the top edge shows a bar with "Exit full screen". If the user leaves
+// full screen, the app stays in a window until it is opened again.
+var FS_OFF_KEY = "dte_fullscreen_off"; // sessionStorage: user left full screen this time
+var FS_HINTS_KEY = "dte_fullscreen_hints"; // localStorage: how many times the tip was shown
+var fsState = { full: !!document.fullscreenElement, listeners: new Set() };
+var fsChanged = () => fsState.listeners.forEach((f) => f());
+document.addEventListener("fullscreenchange", () => {
+  fsState.full = !!document.fullscreenElement;
+  if (!fsState.full) {
+    try {
+      sessionStorage.setItem(FS_OFF_KEY, "1");
+    } catch {}
+  }
+  fsChanged();
+});
+
+// FUNCTION: full screen is offered only in the installed app on a computer (mouse).
+var canAppFullscreen = () => {
+  try {
+    return (
+      isInstalledApp() &&
+      !!document.fullscreenEnabled &&
+      window.matchMedia("(hover: hover) and (pointer: fine)").matches
+    );
+  } catch {
+    return false;
+  }
+};
+var enterFullscreen = () => {
+  try {
+    sessionStorage.removeItem(FS_OFF_KEY);
+  } catch {}
+  return document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+};
+var exitFullscreen = () => (document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : null);
+
+// FUNCTION: React hook that re-draws when full screen turns on or off.
+function useFullscreen() {
+  let [, redraw] = (0, React.useReducer)((n) => n + 1, 0);
+  (0, React.useEffect)(() => {
+    fsState.listeners.add(redraw);
+    return () => fsState.listeners.delete(redraw);
+  }, []);
+  return { available: canAppFullscreen(), full: fsState.full };
+}
+
+// PART: "Full screen" button (sidebar / top bar), shown in the installed app when in a window.
+function FullscreenButton({ className = "dte-btn-outline" }) {
+  let { available, full } = useFullscreen();
+  if (!available || full) return null;
+  return (0, JSX.jsxs)("button", {
+    type: "button",
+    className: `${className} dte-fs-btn`,
+    title: "Full screen",
+    onClick: enterFullscreen,
+    children: [(0, JSX.jsx)(Icon, { name: "expand", size: 18 }), "Full screen"],
+  });
+}
+
+// PART: goes full screen at the first click or key press, and shows the hidden top bar.
+function AppFullscreen() {
+  let { available, full } = useFullscreen(),
+    [bar, setBar] = (0, React.useState)(false),
+    [hint, setHint] = (0, React.useState)(false),
+    hideTimer = (0, React.useRef)(0);
+  // Automatic full screen at the first click or key press.
+  (0, React.useEffect)(() => {
+    if (!available || full) return;
+    try {
+      if (sessionStorage.getItem(FS_OFF_KEY)) return;
+    } catch {}
+    let go = (e) => {
+      if (e.type === "keydown" && (e.key === "Escape" || e.key === "F11" || e.ctrlKey || e.metaKey || e.altKey)) return;
+      stop();
+      enterFullscreen();
+    };
+    let stop = () => {
+      window.removeEventListener("pointerdown", go, true);
+      window.removeEventListener("keydown", go, true);
+    };
+    window.addEventListener("pointerdown", go, true);
+    window.addEventListener("keydown", go, true);
+    return stop;
+  }, [available, full]);
+  // Short tip the first 3 times the app goes full screen.
+  (0, React.useEffect)(() => {
+    if (!full) {
+      setBar(false);
+      return;
+    }
+    let shown = 0;
+    try {
+      shown = Number(localStorage.getItem(FS_HINTS_KEY) || 0);
+      if (shown < 3) localStorage.setItem(FS_HINTS_KEY, String(shown + 1));
+    } catch {}
+    if (shown >= 3) return;
+    setHint(true);
+    let t = setTimeout(() => setHint(false), 5000);
+    return () => clearTimeout(t);
+  }, [full]);
+  if (!available || !full) return null;
+  let show = () => {
+      clearTimeout(hideTimer.current);
+      setBar(true);
+    },
+    hide = () => {
+      clearTimeout(hideTimer.current);
+      hideTimer.current = setTimeout(() => setBar(false), 500);
+    };
+  return ReactDOM.createPortal(
+    (0, JSX.jsxs)(JSX.Fragment, {
+      children: [
+        (0, JSX.jsx)("div", { className: "dte-fs-hotzone", onMouseEnter: show, "aria-hidden": "true" }),
+        (0, JSX.jsxs)("div", {
+          className: `dte-fs-bar${bar ? " is-open" : ""}`,
+          onMouseEnter: show,
+          onMouseLeave: hide,
+          role: "toolbar",
+          "aria-label": "App options",
+          children: [
+            (0, JSX.jsx)("img", { src: "./icon.svg", alt: "", width: 20, height: 20 }),
+            (0, JSX.jsx)("span", { className: "dte-fs-title", children: "Digital Tourism Enhancement for Lesotho" }),
+            (0, JSX.jsx)("button", {
+              type: "button",
+              className: "dte-fs-bar-btn",
+              onClick: () => location.reload(),
+              title: "Reload the app",
+              children: "Reload",
+            }),
+            (0, JSX.jsxs)("button", {
+              type: "button",
+              className: "dte-fs-bar-btn is-main",
+              onClick: exitFullscreen,
+              children: [(0, JSX.jsx)(Icon, { name: "shrink", size: 16 }), "Exit full screen"],
+            }),
+          ],
+        }),
+        hint &&
+          (0, JSX.jsx)("div", {
+            className: "dte-fs-hint",
+            role: "status",
+            children: "Full screen. Move your mouse to the top of the screen for options, or press Esc.",
+          }),
+      ],
+    }),
+    document.body,
+  );
+}
+
 function InstallButton({ className = "dte-btn-outline", iconOnly = false }) {
   let { show, apple, install } = useInstall(),
     [steps, setSteps] = (0, React.useState)(null);
@@ -3250,6 +3407,7 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, accountN
           className: "dte-side-user",
           children: [
             (0, JSX.jsx)(InstallButton, { className: "dte-sidenav-link" }),
+            (0, JSX.jsx)(FullscreenButton, { className: "dte-sidenav-link" }),
             (0, JSX.jsxs)("button", {
               type: "button",
               onClick: () => goTo("profile"),
@@ -3325,6 +3483,7 @@ function DashboardShell({ nav, pages, store, role, onLogout, mobileNav, accountN
               children: guest
                 ? [
                     (0, JSX.jsx)(InstallButton, {}, "install"),
+                    (0, JSX.jsx)(FullscreenButton, {}, "fullscreen"),
                     (0, JSX.jsx)("button", {
                       type: "button",
                       onClick: onLogin,
@@ -11631,7 +11790,9 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
 
 // START: puts the app on the page (inside the "root" box in index.html).
 (0, ReactDOMClient.createRoot)(document.getElementById("root")).render(
-  (0, JSX.jsx)(React.StrictMode, { children: (0, JSX.jsx)(App, {}) }),
+  (0, JSX.jsx)(React.StrictMode, {
+    children: [(0, JSX.jsx)(App, {}, "app"), (0, JSX.jsx)(AppFullscreen, {}, "fullscreen")],
+  }),
 );
 
 })();

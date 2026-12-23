@@ -612,6 +612,72 @@ button.w-10 {
     padding: 4pt 8pt;
     background: #fffbeb;
   }
+  .dte-print-sheet {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .dte-print-route {
+    margin-top: 8pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .dte-print-map {
+    position: relative;
+    overflow: hidden;
+    max-width: 100%;
+    border: 0.75pt solid #d1d5db;
+    border-radius: 6pt;
+    background: #e8ecef;
+  }
+  .dte-print-map img {
+    position: absolute;
+    display: block;
+    width: 256px;
+    height: 256px;
+    max-width: none;
+  }
+  .dte-print-map svg {
+    position: absolute;
+    inset: 0;
+  }
+  .dte-print-map-credit {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    background: rgba(255, 255, 255, 0.85);
+    padding: 1pt 4pt;
+    font-size: 7pt;
+    color: #374151;
+  }
+  .dte-print-legend {
+    margin-top: 4pt;
+    font-size: 8.5pt;
+    color: #4b5563;
+  }
+  .dte-key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 12pt;
+    height: 12pt;
+    border-radius: 99pt;
+    vertical-align: middle;
+    font-size: 7pt;
+    font-weight: 800;
+    color: #fff;
+  }
+  .dte-key.is-start {
+    background: #c2410c;
+  }
+  .dte-key.is-stop {
+    background: #0a2a66;
+  }
+  .dte-key.is-stay {
+    width: 10pt;
+    height: 10pt;
+    border-radius: 3pt;
+    background: #0b7a3b;
+  }
   .dte-print-day {
     margin-top: 10pt;
     break-inside: avoid;

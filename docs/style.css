@@ -3575,6 +3575,190 @@ input:focus-visible {
   backdrop-filter: blur(10px);
 }
 
+/* ---- Map: details of the chosen place next to the map in full screen ----
+   Computer: on the right. Phone: under the map. */
+.dte-map-area {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.dte-map.is-full {
+  display: flex;
+}
+.dte-map.is-full .dte-map-area {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+}
+.dte-map-panel {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 380px;
+  background: #fff;
+  border-left: 1px solid var(--color-line);
+}
+.dte-map-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.5rem 0.5rem 1.25rem;
+  border-bottom: 1px solid var(--color-line);
+  font-weight: 700;
+  color: var(--color-navy);
+}
+.dte-map-panel-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+}
+.dte-map-panel-close:hover {
+  background: var(--color-soft);
+}
+.dte-map-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1.25rem;
+}
+@media (width<48rem) {
+  .dte-map.is-full {
+    flex-direction: column;
+  }
+  .dte-map.is-full .dte-map-area {
+    height: auto;
+  }
+  .dte-map-panel {
+    width: 100%;
+    height: 55%;
+    border-left: 0;
+    border-top: 1px solid var(--color-line);
+  }
+}
+/* Pop-up windows and the photo viewer open on top of the full screen map. */
+body.dte-map-full .dte-modal-backdrop {
+  z-index: 5100;
+}
+body.dte-map-full .dte-viewer {
+  z-index: 5200;
+}
+/* Short messages ("Saved to your places") too. */
+body.dte-map-full .z-\[2000\] {
+  z-index: 5300;
+}
+.dte-map-details {
+  scroll-margin-top: 5rem;
+}
+
+/* ---- Trip planner: how full a day is, and the "doesn't fit" message ---- */
+.dte-day-total {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.dte-day-total-text {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 14px;
+}
+.dte-day-total-text span {
+  color: var(--color-muted);
+}
+.dte-day-bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-gray-200);
+}
+.dte-day-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-brand);
+  transition: width 0.25s ease;
+}
+.dte-day-total.is-over .dte-day-bar i {
+  background: #b45309;
+}
+.dte-day-total.is-over .dte-day-total-text span {
+  font-weight: 600;
+  color: var(--color-amber-800);
+}
+.dte-nofit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid #fcd34d;
+  border-radius: 0.9rem;
+  background: var(--color-amber-50);
+  font-size: 14px;
+  color: var(--color-amber-900);
+}
+.dte-nofit-text {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+/* ---- Provider: booking requests report ---- */
+.dte-report-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 0.5rem;
+}
+.dte-report-totals > div {
+  padding: 0.6rem 0.7rem;
+  border-radius: 0.75rem;
+  background: var(--color-gray-50);
+}
+.dte-report-totals dt {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.dte-report-totals dd {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--color-navy);
+}
+@media print {
+  .dte-report th {
+    padding: 3pt 4pt;
+    border-bottom: 1pt solid #111827;
+    text-align: left;
+    font-size: 9pt;
+    font-weight: 700;
+    color: #111827;
+  }
+  .dte-report td {
+    font-size: 9.5pt;
+  }
+  .dte-report td:first-child {
+    width: auto;
+    font-weight: 400;
+    color: inherit;
+  }
+  .dte-report tr {
+    break-inside: avoid;
+  }
+  .dte-report .dte-report-sum {
+    margin: 4pt 0 14pt;
+  }
+  .dte-report .dte-report-sum td {
+    font-size: 15pt;
+    font-weight: 700;
+  }
+}
+
 /* Full screen (installed app on a computer): hidden top bar shown when the mouse touches the top */
 .dte-fs-hotzone {
   position: fixed;

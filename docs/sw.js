@@ -9,7 +9,7 @@
    Change VERSION when you change this file, so phones pick up the new one.
    ######################################################################################## */
 
-var VERSION = "2026-12-23e";
+var VERSION = "2026-12-25a";
 var SHELL_CACHE = "dte-shell-" + VERSION;
 var TILE_CACHE = "dte-tiles";
 var PHOTO_CACHE = "dte-photos";

@@ -397,26 +397,29 @@ var SEED_PLACES = [
 // DATA: where a trip can start: the 14 border posts of Lesotho, listed by district.
 // Coordinates: Wikipedia "Lesotho-South Africa border" table. "note" is shown in the
 // Start point list (only for posts with a limit, e.g. 4x4 only).
+// "opens" and "closes" are minutes after midnight (480 = 08:00); "allDay" = open 24 hours.
+// Hours: Border Management Authority of South Africa, bma.gov.za/ports-of-entry-2, checked
+// 25 Dec 2026. These are the normal hours: posts often stay open longer on holidays.
 // Travellers already in Lesotho pick a point on the map instead ("pin:<lat>,<lng>").
 // The "town" entries and "place:<id>" starts are no longer offered, but are kept so
 // trips saved before still open. See startPointFor() in [APP-24].
 var START_POINTS = [
   { id: "maseru", group: "town", name: "Maseru (city)", lat: -29.31, lng: 27.48 },
   { id: "airport", group: "town", name: "Moshoeshoe I International Airport", lat: -29.4623, lng: 27.5525 },
-  { id: "maseru-bridge", group: "border", district: "Maseru", name: "Maseru Bridge border post", lat: -29.298, lng: 27.4546 },
-  { id: "ficksburg", group: "border", district: "Leribe", name: "Maputsoe Bridge border post (Ficksburg)", lat: -28.8839, lng: 27.8903 },
-  { id: "peka", group: "border", district: "Leribe", name: "Peka Bridge border post", lat: -28.945, lng: 27.7344 },
-  { id: "caledonspoort", group: "border", district: "Butha-Buthe", name: "Caledonspoort border post", lat: -28.6948, lng: 28.2339 },
-  { id: "monantsa", group: "border", district: "Butha-Buthe", name: "Monantsa Pass border post", lat: -28.5902, lng: 28.6826 },
-  { id: "sani-top", group: "border", district: "Mokhotlong", name: "Sani Pass border post", note: "4×4 only", lat: -29.5847, lng: 29.2863 },
-  { id: "ngoangoana", group: "border", district: "Qacha's Nek", name: "Ngoangoana Gate (Bushman's Nek)", note: "on foot or horseback only", lat: -29.8849, lng: 29.1532 },
-  { id: "ramatseliso", group: "border", district: "Qacha's Nek", name: "Ramatšeliso's Gate border post", lat: -30.0502, lng: 28.9339 },
-  { id: "qachas-nek", group: "border", district: "Qacha's Nek", name: "Qacha's Nek border post", lat: -30.1297, lng: 28.6856 },
-  { id: "ongeluksnek", group: "border", district: "Quthing", name: "Ongeluksnek border post", note: "4×4 only", lat: -30.3383, lng: 28.2519 },
-  { id: "tele", group: "border", district: "Quthing", name: "Tele Bridge border post", lat: -30.4319, lng: 27.5673 },
-  { id: "makhaleng", group: "border", district: "Mohale's Hoek", name: "Makhaleng Bridge border post", lat: -30.1641, lng: 27.3996 },
-  { id: "sephapho", group: "border", district: "Mafeteng", name: "Sephapho's Gate border post", lat: -29.9476, lng: 27.1993 },
-  { id: "van-rooyens", group: "border", district: "Mafeteng", name: "Van Rooyen's Gate border post", lat: -29.756, lng: 27.1091 },
+  { id: "maseru-bridge", group: "border", allDay: true, district: "Maseru", name: "Maseru Bridge border post", lat: -29.298, lng: 27.4546 },
+  { id: "ficksburg", group: "border", allDay: true, district: "Leribe", name: "Maputsoe Bridge border post (Ficksburg)", lat: -28.8839, lng: 27.8903 },
+  { id: "peka", group: "border", opens: 480, closes: 960, district: "Leribe", name: "Peka Bridge border post", lat: -28.945, lng: 27.7344 },
+  { id: "caledonspoort", group: "border", opens: 360, closes: 1320, district: "Butha-Buthe", name: "Caledonspoort border post", lat: -28.6948, lng: 28.2339 },
+  { id: "monantsa", group: "border", opens: 480, closes: 960, district: "Butha-Buthe", name: "Monantsa Pass border post", lat: -28.5902, lng: 28.6826 },
+  { id: "sani-top", group: "border", opens: 360, closes: 1080, district: "Mokhotlong", name: "Sani Pass border post", note: "4×4 only", lat: -29.5847, lng: 29.2863 },
+  { id: "ngoangoana", group: "border", opens: 480, closes: 960, district: "Qacha's Nek", name: "Ngoangoana Gate (Bushman's Nek)", note: "on foot or horseback only", lat: -29.8849, lng: 29.1532 },
+  { id: "ramatseliso", group: "border", opens: 480, closes: 960, district: "Qacha's Nek", name: "Ramatšeliso's Gate border post", lat: -30.0502, lng: 28.9339 },
+  { id: "qachas-nek", group: "border", opens: 360, closes: 1320, district: "Qacha's Nek", name: "Qacha's Nek border post", lat: -30.1297, lng: 28.6856 },
+  { id: "ongeluksnek", group: "border", opens: 480, closes: 960, district: "Quthing", name: "Ongeluksnek border post", note: "4×4 only", lat: -30.3383, lng: 28.2519 },
+  { id: "tele", group: "border", opens: 360, closes: 1320, district: "Quthing", name: "Tele Bridge border post", lat: -30.4319, lng: 27.5673 },
+  { id: "makhaleng", group: "border", opens: 480, closes: 960, district: "Mohale's Hoek", name: "Makhaleng Bridge border post", lat: -30.1641, lng: 27.3996 },
+  { id: "sephapho", group: "border", opens: 480, closes: 960, district: "Mafeteng", name: "Sephapho's Gate border post", lat: -29.9476, lng: 27.1993 },
+  { id: "van-rooyens", group: "border", opens: 360, closes: 1320, district: "Mafeteng", name: "Van Rooyen's Gate border post", lat: -29.756, lng: 27.1091 },
 ];
 
 // DATA: types of places to stay (Lodge, Guesthouse, Hotel, ...).
@@ -4765,44 +4768,94 @@ function orderByDistrict(start, stops) {
   return i;
 }
 
+// FUNCTION: the nearest place to sleep after a stop, with the drive to it (or null).
+function lodgeNear(place, stays) {
+  let [n] = stays?.length ? nearestPlaces(place, stays, 1) : [];
+  return n ? { place: n, driveMin: n.minutes, estimated: n.estimated } : null;
+}
+
 // FUNCTION: splits the trip into days (stays under the daily time limit)
 // and suggests a place to sleep each night.
-function splitIntoDays(start, orderedStops, { days, dailyLimitMin, stays }) {
-  let a = Array.from({ length: days }, (e, t) => ({
+// A day's total = driving + visits + the drive to that night's lodge.
+// The next day starts from that lodge, because that is where the traveller slept.
+function splitIntoDays(start, orderedStops, { days, dailyLimitMin, stays, keepOrder = false }) {
+  let plan = Array.from({ length: days }, (e, t) => ({
       day: t + 1,
       stops: [],
       driveMin: 0,
       visitMin: 0,
+      totalMin: 0,
       stay: null,
     })),
-    o = [],
-    s = 0,
-    c = start;
-  for (let e of orderedStops) {
-    let t = false;
-    for (; s < days && !t;) {
-      let n = travelMinutes(c, e),
-        i = a[s],
-        o = i.driveMin + i.visitMin,
-        l = n + (e.visitMin || 60);
-      i.stops.length === 0 || o + l <= dailyLimitMin
-        ? (i.stops.push({ place: e, driveMin: n }),
-          (i.driveMin += n),
-          (i.visitMin += e.visitMin || 60),
-          (c = e),
-          (t = true))
-        : (s += 1);
+    left = [], // places that did not fit
+    s = 0, // the day being filled
+    from = start, // where the traveller is now
+    // What a day looks like with one more place in it.
+    tryPlace = (day, place) => {
+      let driveMin = travelMinutes(from, place),
+        visitMin = place.visitMin || 60,
+        stay = lodgeNear(place, stays);
+      return {
+        driveMin,
+        visitMin,
+        stay,
+        totalMin: day.driveMin + day.visitMin + driveMin + visitMin + (stay?.driveMin || 0),
+      };
+    },
+    // Puts a place in the day if there is time. The first place of a day always goes in.
+    addTo = (day, place) => {
+      let t = tryPlace(day, place);
+      if (day.stops.length && t.totalMin > dailyLimitMin) return false;
+      day.stops.push({ place, driveMin: t.driveMin, from });
+      day.driveMin += t.driveMin;
+      day.visitMin += t.visitMin;
+      day.totalMin = t.totalMin;
+      day.stay = t.stay;
+      from = place;
+      return true;
+    };
+  for (let place of orderedStops) {
+    // "My order": once one place does not fit, the places after it wait too.
+    if (keepOrder && left.length) {
+      left.push(place);
+      continue;
     }
-    t || o.push(e);
-  }
-  for (let e of a) {
-    let t = e.stops[e.stops.length - 1];
-    if (t && stays?.length) {
-      let [n] = nearestPlaces(t.place, stays, 1);
-      n && (e.stay = { place: n, driveMin: n.minutes, estimated: n.estimated });
+    let done = addTo(plan[s], place);
+    if (!done && s < days - 1) {
+      from = plan[s].stay?.place || from;
+      s += 1;
+      done = addTo(plan[s], place);
     }
+    done || left.push(place);
   }
-  return { days: a, unscheduled: o };
+  // Auto-arrange: a shorter place may still fit in the time left on the last day.
+  if (!keepOrder)
+    for (let again = true; again;) {
+      again = false;
+      for (let place of [...left])
+        if (addTo(plan[s], place)) {
+          left = left.filter((e) => e !== place);
+          again = true;
+        }
+    }
+  // For the "doesn't fit" message: the time each place needs and the time left on the last day.
+  let last = plan[s],
+    leftMin = Math.max(0, dailyLimitMin - last.totalMin),
+    overflow = left.map((place, i) => {
+      if (keepOrder && i > 0) return { place, waiting: true };
+      let t = tryPlace(last, place);
+      return {
+        place,
+        driveMin: t.driveMin,
+        visitMin: t.visitMin,
+        // How much longer (or shorter) the evening drive to a lodge becomes.
+        lodgeMin: (t.stay?.driveMin || 0) - (last.stay?.driveMin || 0),
+        needMin: t.totalMin - last.totalMin,
+        leftMin,
+        day: last.day,
+      };
+    });
+  return { days: plan, unscheduled: left, overflow };
 }
 
 // SETTING: ways to order stops (auto or your own order).
@@ -4811,11 +4864,80 @@ var ORDERING_STRATEGIES = { auto: (e, t) => orderByDistrict(e, t), manual: (e, t
 // FUNCTION: the trip planner: orders the stops and splits them into days.
 function planItinerary({ start, stops, days, dailyLimitMin, stays, strategy = "auto" }) {
   let o = ORDERING_STRATEGIES[strategy] || ORDERING_STRATEGIES.auto,
-    s = stops.length ? o(start, stops) : [];
+    s = stops.length ? o(start, stops) : [],
+    plan = splitIntoDays(start, s, {
+      days: Math.max(1, days),
+      dailyLimitMin,
+      stays,
+      keepOrder: strategy === "manual",
+    });
   return {
-    ordered: s,
-    ...splitIntoDays(start, s, { days: Math.max(1, days), dailyLimitMin, stays }),
+    ordered: [...plan.days.flatMap((e) => e.stops.map((t) => t.place)), ...plan.unscheduled],
+    ...plan,
   };
+}
+
+// SETTING: the time travellers leave in the morning (minutes after midnight, 480 = 08:00).
+// Used to work out when they reach a border post.
+var DAY_START_MIN = 480;
+
+// FUNCTION: shows minutes after midnight as a clock time, e.g. 1030 -> "17:10".
+function clockTime(minutes) {
+  let t = Math.round(minutes),
+    day = Math.floor(t / 1440);
+  t -= day * 1440;
+  return `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}${day ? " the next day" : ""}`;
+}
+
+// FUNCTION: a border post's short name, e.g. "Peka Bridge border post" -> "Peka Bridge".
+var borderName = (post) => post.name.replace(/ border post.*$/, "");
+
+// FUNCTION: a border post's opening hours as text ("" for other start points).
+function borderHoursText(post) {
+  if (post.allDay) return "Open 24 hours";
+  return post.closes ? `Open ${clockTime(post.opens)}–${clockTime(post.closes)}` : "";
+}
+
+// FUNCTION: warnings for a trip plan, as a list of { day, kind, text }.
+// "4x4": roads that need or advise a 4x4 (not shown if the traveller drives one).
+// "border": a border post that is closed to cars, or closes before the traveller is back.
+function tripWarnings(plan, start, vehicle) {
+  let list = [],
+    add = (day, kind, text) =>
+      list.some((e) => e.day === day && e.text === text) || list.push({ day, kind, text });
+  if (/horseback/.test(start.note || "") && vehicle !== "none")
+    add(1, "border", `${borderName(start)} is closed to vehicles. You can only cross ${start.note.replace(" only", "")}.`);
+  if (vehicle !== "4x4") {
+    if (/4×4/.test(start.note || "")) add(1, "4x4", `${borderName(start)} needs a 4×4.`);
+    for (let day of plan.days) {
+      for (let { place } of day.stops) {
+        if (place.access === "4x4") add(day.day, "4x4", `${place.name} needs a 4×4.`);
+        else if (place.access === "4x4-advised") add(day.day, "4x4", `A 4×4 is advised for ${place.name}.`);
+      }
+      let lodge = day.stay?.place;
+      if (lodge && (lodge.access === "4x4" || lodge.facilities?.includes("4x4-access")))
+        add(day.day, "4x4", `${lodge.name} needs a 4×4 to reach.`);
+    }
+  }
+  // Going home through the same border post on the last day.
+  let last = [...plan.days].reverse().find((e) => e.stops.length);
+  if (last && start.closes) {
+    let place = last.stops[last.stops.length - 1].place,
+      home = travelMinutes(place, start),
+      leave = DAY_START_MIN + last.driveMin + last.visitMin,
+      reached = leave - (place.visitMin || 60),
+      leaveBy = start.closes - home;
+    if (leave + home > start.closes)
+      add(
+        last.day,
+        "border",
+        `Going home through ${borderName(start)}? It closes at ${clockTime(start.closes)} and you arrive at about ${clockTime(leave + home)}. ` +
+          (leaveBy - reached >= 30
+            ? `Leave ${place.name} by ${clockTime(leaveBy)}, or cross the next day.`
+            : "Sleep over and cross the next day."),
+      );
+  }
+  return list;
 }
 
 // Leftover from the build. Does nothing.
@@ -6428,6 +6550,9 @@ function FlyToPlace({ target }) {
   return (
     (0, React.useEffect)(
       () => (
+        // The map may just have become smaller (details opened next to it): measure it first,
+        // so the pin lands in the middle.
+        target && t.invalidateSize({ animate: false }),
         target && t.flyTo([target.lat, target.lng], Math.max(t.getZoom(), 11), { duration: 0.6 }),
         () => {
           // When the user leaves the map page, the map is already removed and stop() gives
@@ -6473,6 +6598,11 @@ function MapView({
   routeOnRoads = false,
   fit,
   className = "h-[420px]",
+  // Details of the chosen place, shown next to the map in full screen.
+  panel = null,
+  onClosePanel,
+  // Tells the page when full screen is turned on or off.
+  onFullChange,
 }) {
   let s = markers.find((e) => e.id === selectedId),
     c = (0, React.useRef)(null),
@@ -6482,7 +6612,8 @@ function MapView({
   return (
     (0, React.useEffect)(() => {
       let e = (t) => {
-        t.key === "Escape" && d(false);
+        // Escape closes an open window or photo first, and only then the full screen map.
+        t.key === "Escape" && !OPEN_MODALS.length && !document.querySelector(".dte-viewer") && d(false);
       };
       return (
         document.addEventListener("keydown", e),
@@ -6492,11 +6623,15 @@ function MapView({
     (0, React.useEffect)(() => {
       let e = [60, 250, 500].map((e) => setTimeout(() => l.current?.invalidateSize(), e));
       document.body.style.overflow = u ? "hidden" : "";
+      // Lets pop-up windows (e.g. "Request a stay") open on top of the full screen map.
+      document.body.classList.toggle("dte-map-full", u);
+      onFullChange?.(u);
       return () => {
         e.forEach(clearTimeout);
         document.body.style.overflow = "";
+        document.body.classList.remove("dte-map-full");
       };
-    }, [u]),
+    }, [u, !!panel]),
     (0, JSX.jsxs)("div", {
       ref: c,
       style: u
@@ -6514,8 +6649,11 @@ function MapView({
             border: 0,
           }
         : undefined,
-      className: `dte-map relative overflow-hidden rounded-2xl border border-line ${u ? "" : className}`,
+      className: `dte-map relative overflow-hidden rounded-2xl border border-line ${u ? "is-full" : className}`,
       children: [
+        (0, JSX.jsxs)("div", {
+          className: "dte-map-area",
+          children: [
         (0, JSX.jsxs)(MapContainer, {
           center: LESOTHO_CENTER,
           zoom: 8,
@@ -6569,7 +6707,8 @@ function MapView({
                 {
                   position: [e.lat, e.lng],
                   icon: makePinIcon(e, e.id === selectedId),
-                  zIndexOffset: e.id === selectedId ? 1e3 : 0,
+                  // Numbered trip stops are drawn above lodge pins.
+                  zIndexOffset: e.id === selectedId ? 1e3 : e.label ? 500 : 0,
                   riseOnHover: true,
                   eventHandlers: { click: () => onSelect?.(e.id) },
                   keyboard: true,
@@ -6656,6 +6795,33 @@ function MapView({
             role: "status",
             "aria-label": "Loading map",
           }),
+          ],
+        }),
+        // PART: details of the chosen pin (full screen only: otherwise they are beside the map).
+        u &&
+          panel &&
+          (0, JSX.jsxs)("aside", {
+            className: "dte-map-panel",
+            "aria-label": "Place details",
+            children: [
+              (0, JSX.jsxs)("div", {
+                className: "dte-map-panel-head",
+                children: [
+                  (0, JSX.jsx)("span", { children: "Place details" }),
+                  (0, JSX.jsx)("button", {
+                    type: "button",
+                    className: "dte-map-panel-close",
+                    onClick: onClosePanel,
+                    "aria-label": "Close details",
+                    title: "Close details",
+                    children: (0, JSX.jsx)(Icon, { name: "x" }),
+                  }),
+                ],
+              }),
+              // "key" starts at the top again when another pin is pressed.
+              (0, JSX.jsx)("div", { className: "dte-map-panel-body", children: panel }, selectedId),
+            ],
+          }),
       ],
     })
   );
@@ -6675,6 +6841,17 @@ function MapPage() {
       [i, o, attractions, stays, data.saved],
     ),
     d = c ? byId[c] : null,
+    detailsRef = (0, React.useRef)(null),
+    [mapFull, setMapFull] = (0, React.useState)(false),
+    // A pin was pressed. On phones and zoomed-in screens the details are below the map,
+    // so the page moves down to them (not in full screen: there they open next to the map).
+    pickPin = (id) => {
+      l(id);
+      if (document.body.classList.contains("dte-map-full")) return;
+      if (!window.matchMedia("(max-width: 63.99rem)").matches) return;
+      let calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      setTimeout(() => detailsRef.current?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" }), 80);
+    },
     f = (e) => a((t) => ({ ...t, [e]: !t[e] }));
   return (0, JSX.jsxs)("div", {
     children: [
@@ -6745,7 +6922,10 @@ function MapPage() {
               (0, JSX.jsx)(MapView, {
                 markers: u,
                 selectedId: c,
-                onSelect: l,
+                onSelect: pickPin,
+                panel: d && (0, JSX.jsx)(PlaceDetails, { place: d, onSelect: (e) => l(e.id) }),
+                onClosePanel: () => l(null),
+                onFullChange: setMapFull,
                 className: "h-[420px] lg:h-[620px]",
               }),
               (0, JSX.jsxs)("p", {
@@ -6754,9 +6934,10 @@ function MapPage() {
               }),
             ],
           }),
-          (0, JSX.jsx)(Card, {
+          (0, JSX.jsx)("div", { ref: detailsRef, className: "dte-map-details min-w-0", children: (0, JSX.jsx)(Card, {
             className: "p-5 lg:max-h-[700px] lg:overflow-y-auto",
-            children: d
+            // In full screen the details are shown inside the map instead.
+            children: mapFull && d ? null : d
               ? (0, JSX.jsx)(PlaceDetails, { place: d, onSelect: (e) => l(e.id) })
               : (0, JSX.jsxs)("div", {
                   className:
@@ -6784,7 +6965,7 @@ function MapPage() {
                     }),
                   ],
                 }),
-          }),
+          }) }),
         ],
       }),
     ],
@@ -6842,6 +7023,8 @@ var formatTripDate = (isoDate) =>
 // chosen, the plan uses 8 hours a day and suggests how many days the places need.
 var TRIP_DAY_LIMIT_MIN = 480;
 var MAX_TRIP_DAYS = 14;
+// SETTING: the most days in the "Number of days" list (and for the "Add a day" button).
+var MAX_DAYS_CHOICE = 7;
 
 // FUNCTION: plans the trip with as few days as needed to fit every place. Stops adding
 // days when one more day does not fit anything more (e.g. a place too far for one day).
@@ -6922,7 +7105,11 @@ function TripEditor({ trip, onSaved }) {
     S = (0, React.useMemo)(
       () => [
         [x.lat, x.lng],
-        ...ne.days.flatMap((e) => e.stops.map((e) => [e.place.lat, e.place.lng])),
+        // Each day: its places, then that night's lodge (the next day starts there).
+        ...ne.days.flatMap((e) => [
+          ...e.stops.map((e) => [e.place.lat, e.place.lng]),
+          ...(e.stay ? [[e.stay.place.lat, e.stay.place.lng]] : []),
+        ]),
       ],
       [ne, x],
     ),
@@ -6949,7 +7136,7 @@ function TripEditor({ trip, onSaved }) {
   }, [re]);
   // SAVE FOR OFFLINE: the places, stays and start of the trip as shown now.
   let offlinePlaces = [...te, ...ne.days.map((d) => d.stay?.place).filter(Boolean)],
-    offlineSig = [trip.startId, ...(trip.stops || []), ...ne.days.map((d) => d.stay?.place.id || "")].join("|"),
+    offlineSig = ["v2", trip.startId, ...(trip.stops || []), ...ne.days.map((d) => d.stay?.place.id || "")].join("|"),
     runOfflineSave = async () => {
       if (!trip.id || offlineSave.status === "saving") return;
       setOfflineSave({ status: "saving", progress: 0 });
@@ -6957,6 +7144,7 @@ function TripEditor({ trip, onSaved }) {
         tripId: trip.id,
         start: startPointFor(trip.startId, byId),
         places: offlinePlaces,
+        route: S.map(([lat, lng]) => ({ lat, lng })),
         sig: offlineSig,
         onProgress: (progress) => setOfflineSave({ status: "saving", progress }),
       });
@@ -7013,6 +7201,11 @@ function TripEditor({ trip, onSaved }) {
     tripDays = c.days || suggestedDays,
     // Both choices are needed before saving.
     missingChoice = !c.days || !c.dailyLimitMin,
+    // The first day cannot be in the past (a date that was already saved is left alone).
+    today = toISODate(),
+    pastDate = !!c.startDate && c.startDate < today && c.startDate !== trip.startDate,
+    // 4x4 and border-hours warnings, shown on the day they belong to.
+    warnings = tripWarnings(ne, x, data.profile.vehicle),
     tripToSave = { ...c, days: tripDays, dailyLimitMin: limit },
     ce = async (print = false) => {
       if (!(await actions.saveTrip(tripToSave))) return;
@@ -7047,12 +7240,12 @@ function TripEditor({ trip, onSaved }) {
                 (0, JSX.jsxs)(Button, {
                   variant: "navy",
                   onClick: () => ce(true),
-                  disabled: !c.name.trim() || missingChoice || printing,
+                  disabled: !c.name.trim() || missingChoice || pastDate || printing,
                   children: [(0, JSX.jsx)(Icon, { name: "print", size: 17 }), printing ? "Preparing PDF…" : "Save & print PDF"],
                 }),
               (0, JSX.jsx)(Button, {
                 onClick: () => ce(false),
-                disabled: !y || !c.name.trim() || missingChoice || printing,
+                disabled: !y || !c.name.trim() || missingChoice || pastDate || printing,
                 children: y ? "Save only" : "Saved",
               }),
               trip.id &&
@@ -7134,6 +7327,11 @@ function TripEditor({ trip, onSaved }) {
                       },
                     }),
                   }),
+                  borderHoursText(x) &&
+                    (0, JSX.jsxs)("p", {
+                      className: "mt-1 text-xs text-muted",
+                      children: [borderHoursText(x), x.allDay ? "" : " (may differ on holidays)"],
+                    }),
                   x.kind === "pin" &&
                     (0, JSX.jsxs)("p", {
                       className: "mt-1 text-xs text-muted",
@@ -7153,14 +7351,26 @@ function TripEditor({ trip, onSaved }) {
                     }),
                 ],
               }),
-              (0, JSX.jsx)(Field, {
-                label: "First day",
-                children: (0, JSX.jsx)("input", {
-                  type: "date",
-                  className: INPUT_CLASS,
-                  value: c.startDate || "",
-                  onChange: (e) => b("startDate", e.target.value),
-                }),
+              (0, JSX.jsxs)("div", {
+                children: [
+                  (0, JSX.jsx)(Field, {
+                    label: "First day",
+                    children: (0, JSX.jsx)("input", {
+                      type: "date",
+                      className: INPUT_CLASS,
+                      min: today,
+                      value: c.startDate || "",
+                      "aria-invalid": pastDate || undefined,
+                      onChange: (e) => b("startDate", e.target.value),
+                    }),
+                  }),
+                  pastDate &&
+                    (0, JSX.jsx)("p", {
+                      className: "mt-1 text-xs font-semibold text-red-700",
+                      role: "alert",
+                      children: "This date has already passed. Choose today or a later date.",
+                    }),
+                ],
               }),
               (0, JSX.jsxs)("div", {
                 children: [
@@ -7172,7 +7382,7 @@ function TripEditor({ trip, onSaved }) {
                       onChange: (e) => b("days", Number(e.target.value) || null),
                       children: [
                         (0, JSX.jsx)("option", { value: "", disabled: true, children: "Choose days" }, "none"),
-                        ...[1, 2, 3, 4, 5, 6, 7].map((e) =>
+                        ...Array.from({ length: MAX_DAYS_CHOICE }, (e, t) => t + 1).map((e) =>
                           (0, JSX.jsxs)("option", { value: e, children: [e, " day", e > 1 ? "s" : ""] }, e),
                         ),
                       ],
@@ -7180,7 +7390,7 @@ function TripEditor({ trip, onSaved }) {
                   }),
                   te.length > 0 &&
                     c.days !== suggestedDays &&
-                    suggestedDays <= 7 &&
+                    suggestedDays <= MAX_DAYS_CHOICE &&
                     (0, JSX.jsxs)("p", {
                       className: "mt-1 text-xs text-muted",
                       children: [
@@ -7428,22 +7638,18 @@ function TripEditor({ trip, onSaved }) {
             ],
           }),
           ne.unscheduled.length > 0 &&
-            (0, JSX.jsxs)("p", {
-              className:
-                "mb-3 flex gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900",
-              children: [
-                (0, JSX.jsx)(Icon, { name: "warn", size: 18, className: "mt-0.5 shrink-0" }),
-                ...(c.days
-                  ? ["Doesn’t fit in ", c.days, " day", c.days > 1 ? "s" : "", ": ", ne.unscheduled.map((e) => e.name).join(", "), ". Add a day or raise the daily limit."]
-                  : [`Can’t fit into a ${formatMinutes(limit)} day: `, ne.unscheduled.map((e) => e.name).join(", "), ". It is too far from the rest of the trip — raise the daily limit or choose a start point closer to it."]),
-              ],
+            (0, JSX.jsx)(DoesNotFitBox, {
+              plan: ne,
+              days: c.days,
+              limit,
+              approx: C,
+              onAddDay: () => b("days", c.days + 1),
             }),
           (0, JSX.jsx)("div", {
             className: "grid gap-4 md:grid-cols-2 xl:grid-cols-3",
             children: ne.days.map((e) => {
               let t = c.startDate ? addDays(c.startDate, e.day - 1) : null,
-                n = e.driveMin + e.visitMin,
-                r = n > limit;
+                dayWarnings = warnings.filter((w) => w.day === e.day);
               return (0, JSX.jsxs)(
                 Card,
                 {
@@ -7463,6 +7669,29 @@ function TripEditor({ trip, onSaved }) {
                           }),
                       ],
                     }),
+                    e.stops.length > 0 && (0, JSX.jsx)(DayTotalBar, { day: e, limit, approx: C }),
+                    dayWarnings.length > 0 &&
+                      (0, JSX.jsx)("ul", {
+                        className: "flex flex-col gap-1.5 rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900",
+                        "aria-label": `Warnings for day ${e.day}`,
+                        children: dayWarnings.map((w) =>
+                          (0, JSX.jsxs)(
+                            "li",
+                            {
+                              className: "flex gap-2",
+                              children: [
+                                (0, JSX.jsx)(Icon, {
+                                  name: w.kind === "4x4" ? "car" : "warn",
+                                  size: 16,
+                                  className: "mt-0.5 shrink-0",
+                                }),
+                                (0, JSX.jsx)("span", { className: "min-w-0", children: w.text }),
+                              ],
+                            },
+                            w.text,
+                          ),
+                        ),
+                      }),
                     e.stops.length === 0 &&
                       (0, JSX.jsx)("p", {
                         className: "text-sm text-muted",
@@ -7484,7 +7713,8 @@ function TripEditor({ trip, onSaved }) {
                                     size: 13,
                                     className: "mr-1 inline",
                                   }),
-                                  n === 0 && e.day === 1 ? `From ${x.name}` : "Drive",
+                                  // The first drive of a day says where it starts: the start point or last night's lodge.
+                                  n === 0 ? `From ${t.from.name}` : "Drive",
                                   " · ",
                                   C,
                                   formatMinutes(t.driveMin),
@@ -7563,17 +7793,6 @@ function TripEditor({ trip, onSaved }) {
                           }),
                         ],
                       }),
-                    e.stops.length > 0 &&
-                      (0, JSX.jsxs)("p", {
-                        className: `mt-auto text-xs ${r ? "font-semibold text-amber-800" : "text-muted"}`,
-                        children: [
-                          "Total ",
-                          formatMinutes(n),
-                          " of ",
-                          formatMinutes(limit),
-                          r ? " · long day" : "",
-                        ],
-                      }),
                   ],
                 },
                 e.day,
@@ -7583,7 +7802,7 @@ function TripEditor({ trip, onSaved }) {
           (0, JSX.jsxs)("p", {
             className: "mt-3 text-xs text-muted",
             children: [
-              "Plans use simple rules (group by area, nearest place next, daily time limit). ",
+              "Plans use simple rules (group by area, nearest place next, daily time limit). Each day starts at last night’s lodge, and arrival times assume you leave at ", clockTime(DAY_START_MIN), ". ",
               roadTimes.ready
                 ? "Drive times come from the real road network (OpenStreetMap roads, routed with OSRM)."
                 : "Drive times marked ≈ are estimates, used when the routing server cannot be reached.",
@@ -7621,7 +7840,111 @@ function TripEditor({ trip, onSaved }) {
           }),
         }),
       printing &&
-        (0, JSX.jsx)(TripPrintSheet, { trip: tripToSave, plan: ne, start: x, bookings: data.bookings, approx: C, route: u }),
+        (0, JSX.jsx)(TripPrintSheet, { trip: tripToSave, plan: ne, start: x, bookings: data.bookings, approx: C, route: u, warnings }),
+    ],
+  });
+}
+
+// PART: how full a day is, e.g. "5 h 8 min of 8 h", with a bar under it.
+function DayTotalBar({ day, limit, approx = "" }) {
+  let over = day.totalMin > limit,
+    percent = Math.min(100, Math.round((day.totalMin / limit) * 100));
+  return (0, JSX.jsxs)("div", {
+    className: `dte-day-total ${over ? "is-over" : ""}`,
+    children: [
+      (0, JSX.jsxs)("p", {
+        className: "dte-day-total-text",
+        children: [
+          (0, JSX.jsxs)("b", { children: [approx, formatMinutes(day.totalMin), " of ", formatMinutes(limit)] }),
+          (0, JSX.jsx)("span", {
+            children: over
+              ? `${formatMinutes(day.totalMin - limit)} too long`
+              : day.totalMin === limit
+                ? "Full"
+                : `${formatMinutes(limit - day.totalMin)} left`,
+          }),
+        ],
+      }),
+      (0, JSX.jsx)("div", {
+        className: "dte-day-bar",
+        "aria-hidden": "true",
+        children: (0, JSX.jsx)("i", { style: { width: `${percent}%` } }),
+      }),
+      (0, JSX.jsxs)("p", {
+        className: "text-xs text-muted",
+        children: [
+          "Driving ",
+          formatMinutes(day.driveMin + (day.stay?.driveMin || 0)),
+          " · Visits ",
+          formatMinutes(day.visitMin),
+        ],
+      }),
+    ],
+  });
+}
+
+// PART: the "doesn't fit" message: the time each place needs, the time left, "Add a day".
+function DoesNotFitBox({ plan, days, limit, approx = "", onAddDay }) {
+  let info = plan.overflow[0],
+    waiting = plan.overflow.filter((e) => e.waiting),
+    canAdd = days && days < MAX_DAYS_CHOICE;
+  return (0, JSX.jsxs)("div", {
+    role: "status",
+    className: "dte-nofit",
+    children: [
+      (0, JSX.jsx)(Icon, { name: "warn", size: 20, className: "mt-0.5 shrink-0" }),
+      (0, JSX.jsxs)("div", {
+        className: "dte-nofit-text",
+        children: [
+          (0, JSX.jsx)("p", {
+            className: "font-bold",
+            children: `${plan.unscheduled.length} place${plan.unscheduled.length > 1 ? "s don’t" : " doesn’t"} fit in ${plan.days.length} day${plan.days.length > 1 ? "s" : ""}`,
+          }),
+          (0, JSX.jsx)("p", {
+            children: info.leftMin
+              ? `Day ${info.day} has ${formatMinutes(info.leftMin)} left of ${formatMinutes(limit)}.`
+              : `Day ${info.day} is already full (${formatMinutes(limit)}).`,
+          }),
+          (0, JSX.jsx)("ul", {
+            children: plan.overflow
+              .filter((e) => !e.waiting)
+              .map((e) =>
+                (0, JSX.jsxs)(
+                  "li",
+                  {
+                    children: [
+                      (0, JSX.jsx)("b", { children: e.place.name }),
+                      " needs ",
+                      (0, JSX.jsxs)("b", { children: [approx, formatMinutes(Math.max(0, e.needMin))] }),
+                      ` (${formatMinutes(e.driveMin)} drive + ${formatMinutes(e.visitMin)} visit`,
+                      e.lodgeMin > 0
+                        ? ` + ${formatMinutes(e.lodgeMin)} more to a lodge`
+                        : e.lodgeMin < 0
+                          ? `, and the lodge is ${formatMinutes(-e.lodgeMin)} closer`
+                          : "",
+                      ")",
+                    ],
+                  },
+                  e.place.id,
+                ),
+              ),
+          }),
+          waiting.length > 0 &&
+            (0, JSX.jsx)("p", {
+              children: `After it in your order: ${waiting.map((e) => e.place.name).join(", ")}.`,
+            }),
+          !canAdd &&
+            (0, JSX.jsx)("p", {
+              children: "Raise the daily time limit, or take a place out of the trip.",
+            }),
+        ],
+      }),
+      canAdd &&
+        (0, JSX.jsxs)(Button, {
+          variant: "navy",
+          onClick: onAddDay,
+          children: [(0, JSX.jsx)(Icon, { name: "plus", size: 16 }), "Add a day"],
+        }),
     ],
   });
 }
@@ -7657,10 +7980,10 @@ function thinLine(line, max = 600) {
 // PART: a still map picture of the trip for the printed plan: map tiles with the route
 // drawn on top (S = start, 1, 2, 3 = places in visit order, green dots = overnight stays).
 // A live map (Leaflet) does not print well, so this is plain pictures plus a drawing.
-function StaticRouteMap({ start, stops, stays = [], line, width = 680, height = 380 }) {
+function StaticRouteMap({ start, stops, stays = [], order = [start, ...stops], line, width = 680, height = 380 }) {
   let points = [start, ...stops, ...stays].filter(Boolean);
   if (points.length < 2) return null;
-  let path = line && line.length > 1 ? thinLine(line) : [start, ...stops].map((p) => [p.lat, p.lng]),
+  let path = line && line.length > 1 ? thinLine(line) : order.map((p) => [p.lat, p.lng]),
     all = [...points.map((p) => [p.lat, p.lng]), ...path],
     lats = all.map((p) => p[0]),
     lngs = all.map((p) => p[1]),
@@ -7821,7 +8144,7 @@ function waitForImages(box, ms = 6000) {
 
 // PART: the printable trip plan. Only visible when printing (see .dte-print-sheet in
 // style.css). "Save as PDF" in the print window turns it into a PDF.
-function TripPrintSheet({ trip, plan, start, bookings, approx = "", route }) {
+function TripPrintSheet({ trip, plan, start, bookings, approx = "", route, warnings = [] }) {
   let places = plan.days.flatMap((d) => d.stops.map((s) => s.place)),
     needs4x4 = places.filter((p) => String(p.access || "").startsWith("4x4"));
   return ReactDOM.createPortal(
@@ -7835,6 +8158,7 @@ function TripPrintSheet({ trip, plan, start, bookings, approx = "", route }) {
           children: [
             "Start: ",
             start.name,
+            borderHoursText(start) ? ` (${borderHoursText(start).toLowerCase()})` : "",
             " · ",
             trip.days,
             " day",
@@ -7864,6 +8188,8 @@ function TripPrintSheet({ trip, plan, start, bookings, approx = "", route }) {
                 start,
                 stops: places,
                 stays: plan.days.map((d) => d.stay?.place).filter(Boolean),
+                // Used for the dashed line when the road route is not loaded.
+                order: [start, ...plan.days.flatMap((d) => [...d.stops.map((s) => s.place), d.stay?.place])].filter(Boolean),
                 line: route?.status === "ok" ? route.line : null,
               }),
               (0, JSX.jsxs)("p", {
@@ -7894,10 +8220,14 @@ function TripPrintSheet({ trip, plan, start, bookings, approx = "", route }) {
                     day.day,
                     trip.startDate ? ` – ${formatTripDate(addDays(trip.startDate, day.day - 1))}` : "",
                     (0, JSX.jsxs)("span", {
-                      children: [formatMinutes(day.driveMin + day.visitMin), " of ", formatMinutes(trip.dailyLimitMin)],
+                      children: [formatMinutes(day.totalMin), " of ", formatMinutes(trip.dailyLimitMin)],
                     }),
                   ],
                 }),
+                // 4x4 roads are already listed at the top of the page.
+                warnings
+                  .filter((w) => w.day === day.day && w.kind === "border")
+                  .map((w) => (0, JSX.jsx)("p", { className: "dte-print-warn", children: w.text }, w.text)),
                 day.stops.length === 0 && (0, JSX.jsx)("p", { children: "Free day." }),
                 (0, JSX.jsx)("table", {
                   children: (0, JSX.jsx)("tbody", {
@@ -7910,7 +8240,7 @@ function TripPrintSheet({ trip, plan, start, bookings, approx = "", route }) {
                             (0, JSX.jsx)("td", { children: "Drive" }),
                             (0, JSX.jsxs)("td", {
                               children: [
-                                i === 0 && day.day === 1 ? `From ${start.name}` : "From the last stop",
+                                i === 0 ? `From ${st.from.name}` : "From the last stop",
                                 " · ",
                                 approx,
                                 formatMinutes(st.driveMin),
@@ -8003,7 +8333,7 @@ var OFFLINE_REFRESH_MS = 6048e5;
 // FUNCTION: downloads what a trip needs without internet: the map pictures around the
 // route (zoom 8-11, at most 240), the photos of its places and the road route.
 // The service worker (sw.js) keeps them. Gives back the time it was saved.
-async function saveTripForOffline({ tripId, start, places, onProgress, sig = "" }) {
+async function saveTripForOffline({ tripId, start, places, route, onProgress, sig = "" }) {
   let points = [start, ...places],
     pad = 0.15,
     box = {
@@ -8017,7 +8347,7 @@ async function saveTripForOffline({ tripId, start, places, onProgress, sig = "" 
     jobs = [
       ...tiles.map((url) => () => fetch(url, { mode: "no-cors" })),
       ...photos.map((url) => () => fetch(url, { mode: "no-cors" })),
-      () => getRoadRoute(points.map((p) => ({ lat: p.lat, lng: p.lng }))),
+      () => getRoadRoute(route || points.map((p) => ({ lat: p.lat, lng: p.lng }))),
     ],
     done = 0;
   // A few downloads at a time, so the phone and the map servers are not flooded.
@@ -9163,12 +9493,242 @@ function AnswerRequestForm({ booking, onDone }) {
   });
 }
 
+/* ----- Booking requests report (print / PDF) ---------------------------------------- */
+
+// DATA: the periods a provider can choose for the report.
+var REPORT_PERIODS = [
+  ["month", "This month"],
+  ["last-month", "Last month"],
+  ["year", "This year"],
+  ["all", "All requests"],
+  ["custom", "Choose dates"],
+];
+
+// DATA: the totals shown in the report.
+var REPORT_TOTALS = [
+  ["pending", "Pending"],
+  ["confirmed", "Confirmed"],
+  ["rejected", "Declined"],
+  ["cancelled", "Cancelled"],
+];
+
+// FUNCTION: the first and last date of a period ("" means no limit).
+function reportDates(period, today = toISODate()) {
+  let [y, m] = today.split("-").map(Number);
+  if (period === "month") return { from: toISODate(new Date(y, m - 1, 1)), to: toISODate(new Date(y, m, 0)) };
+  if (period === "last-month") return { from: toISODate(new Date(y, m - 2, 1)), to: toISODate(new Date(y, m - 1, 0)) };
+  if (period === "year") return { from: `${y}-01-01`, to: `${y}-12-31` };
+  return { from: "", to: "" };
+}
+
+// FUNCTION: the requests received in a period, oldest first, with the totals.
+function bookingReport(bookings, { from, to, stayId }) {
+  let rows = bookings
+      .map((e) => ({ ...e, received: toISODate(new Date(e.createdAt)) }))
+      .filter((e) => (!stayId || e.stayId === stayId) && (!from || e.received >= from) && (!to || e.received <= to))
+      .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1)),
+    totals = Object.fromEntries(REPORT_TOTALS.map(([id]) => [id, rows.filter((e) => e.status === id).length]));
+  return {
+    rows,
+    totals,
+    nights: rows
+      .filter((e) => e.status === "confirmed")
+      .reduce((sum, e) => sum + nightsBetween(e.checkIn, e.checkOut), 0),
+  };
+}
+
+// PART: window to choose the period, see the totals and print the report.
+function BookingReportForm({ stayId: firstStay = "" }) {
+  let { data, byId } = useStore(),
+    [period, setPeriod] = (0, React.useState)("month"),
+    [custom, setCustom] = (0, React.useState)({ from: "", to: "" }),
+    [stayId, setStayId] = (0, React.useState)(firstStay),
+    [printing, setPrinting] = (0, React.useState)(false),
+    dates = period === "custom" ? custom : reportDates(period),
+    wrongDates = !!dates.from && !!dates.to && dates.from > dates.to,
+    report = bookingReport(data.bookings, { ...dates, stayId }),
+    periodText =
+      dates.from && dates.to
+        ? `${formatDateWithYear(dates.from)} – ${formatDateWithYear(dates.to)}`
+        : dates.from
+          ? `From ${formatDateWithYear(dates.from)}`
+          : dates.to
+            ? `Up to ${formatDateWithYear(dates.to)}`
+            : "All requests",
+    listing = stayId ? byId[stayId]?.name : data.stays.map((e) => e.name).join(", ");
+  // Opens the browser's print window once the report is on the page.
+  (0, React.useEffect)(() => {
+    if (!printing) return;
+    let done = () => setPrinting(false),
+      t = setTimeout(() => window.print(), 60);
+    window.addEventListener("afterprint", done);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("afterprint", done);
+    };
+  }, [printing]);
+  let dateBox = (key, label) =>
+    (0, JSX.jsx)(Field, {
+      label,
+      children: (0, JSX.jsx)("input", {
+        type: "date",
+        className: INPUT_CLASS,
+        value: custom[key],
+        onChange: (e) => setCustom({ ...custom, [key]: e.target.value }),
+      }),
+    });
+  return (0, JSX.jsxs)("div", {
+    className: "flex flex-col gap-4",
+    children: [
+      (0, JSX.jsx)(Field, {
+        label: "Period",
+        hint: "(when the request was received)",
+        children: (0, JSX.jsx)("select", {
+          className: INPUT_CLASS,
+          value: period,
+          onChange: (e) => setPeriod(e.target.value),
+          children: REPORT_PERIODS.map(([id, label]) => (0, JSX.jsx)("option", { value: id, children: label }, id)),
+        }),
+      }),
+      period === "custom" &&
+        (0, JSX.jsxs)("div", {
+          className: "grid grid-cols-2 gap-3",
+          children: [dateBox("from", "From"), dateBox("to", "To")],
+        }),
+      wrongDates &&
+        (0, JSX.jsx)("p", {
+          role: "alert",
+          className: "text-sm font-semibold text-red-700",
+          children: "“From” must be before “To”.",
+        }),
+      data.stays.length > 1 &&
+        (0, JSX.jsx)(Field, {
+          label: "Listing",
+          children: (0, JSX.jsxs)("select", {
+            className: INPUT_CLASS,
+            value: stayId,
+            onChange: (e) => setStayId(e.target.value),
+            children: [
+              (0, JSX.jsx)("option", { value: "", children: "All listings" }),
+              data.stays.map((e) => (0, JSX.jsx)("option", { value: e.id, children: e.name }, e.id)),
+            ],
+          }),
+        }),
+      (0, JSX.jsxs)("div", {
+        "aria-live": "polite",
+        children: [
+          (0, JSX.jsx)("p", { className: "mb-2 text-sm text-muted", children: periodText }),
+          (0, JSX.jsx)("dl", {
+            className: "dte-report-totals",
+            children: [["all", "Total"], ...REPORT_TOTALS].map(([id, label]) =>
+              (0, JSX.jsxs)(
+                "div",
+                {
+                  className: `is-${id}`,
+                  children: [
+                    (0, JSX.jsx)("dt", { children: label }),
+                    (0, JSX.jsx)("dd", { children: id === "all" ? report.rows.length : report.totals[id] }),
+                  ],
+                },
+                id,
+              ),
+            ),
+          }),
+        ],
+      }),
+      (0, JSX.jsxs)(Button, {
+        variant: "navy",
+        size: "lg",
+        disabled: !report.rows.length || wrongDates || printing,
+        onClick: () => setPrinting(true),
+        children: [(0, JSX.jsx)(Icon, { name: "print", size: 18 }), "Print / save as PDF"],
+      }),
+      !report.rows.length &&
+        !wrongDates &&
+        (0, JSX.jsx)("p", { className: "text-sm text-muted", children: "No requests were received in this period." }),
+      printing && (0, JSX.jsx)(BookingReportSheet, { report, periodText, listing, showListing: !stayId && data.stays.length > 1 }),
+    ],
+  });
+}
+
+// PART: the printed report. Only visible when printing (see .dte-print-sheet in style.css).
+// Guests' emails and phone numbers are left out on purpose, because reports get shared.
+function BookingReportSheet({ report, periodText, listing, showListing }) {
+  let { byId } = useStore(),
+    heads = ["Received", "Guest", ...(showListing ? ["Listing"] : []), "Check-in", "Check-out", "Nights", "Guests", "Status"];
+  return ReactDOM.createPortal(
+    (0, JSX.jsxs)("div", {
+      className: "dte-print-sheet dte-report",
+      children: [
+        (0, JSX.jsx)("p", { className: "dte-print-brand", children: "Digital Tourism Enhancement for Lesotho" }),
+        (0, JSX.jsx)("h1", { children: "Booking requests report" }),
+        (0, JSX.jsxs)("p", {
+          className: "dte-print-meta",
+          children: [listing, (0, JSX.jsx)("br", {}), "Period: ", periodText],
+        }),
+        (0, JSX.jsxs)("table", {
+          className: "dte-report-sum",
+          children: [
+            (0, JSX.jsx)("thead", {
+              children: (0, JSX.jsx)("tr", {
+                children: ["Total", ...REPORT_TOTALS.map((e) => e[1]), "Confirmed nights"].map((e) =>
+                  (0, JSX.jsx)("th", { children: e }, e),
+                ),
+              }),
+            }),
+            (0, JSX.jsx)("tbody", {
+              children: (0, JSX.jsx)("tr", {
+                children: [report.rows.length, ...REPORT_TOTALS.map((e) => report.totals[e[0]]), report.nights].map((e, i) =>
+                  (0, JSX.jsx)("td", { children: e }, i),
+                ),
+              }),
+            }),
+          ],
+        }),
+        (0, JSX.jsxs)("table", {
+          children: [
+            (0, JSX.jsx)("thead", {
+              children: (0, JSX.jsx)("tr", { children: heads.map((e) => (0, JSX.jsx)("th", { children: e }, e)) }),
+            }),
+            (0, JSX.jsx)("tbody", {
+              children: report.rows.map((e) =>
+                (0, JSX.jsx)(
+                  "tr",
+                  {
+                    children: [
+                      formatDateWithYear(e.received),
+                      e.guest?.name || "Traveller",
+                      ...(showListing ? [byId[e.stayId]?.name] : []),
+                      formatDateWithYear(e.checkIn),
+                      formatDateWithYear(e.checkOut),
+                      nightsBetween(e.checkIn, e.checkOut),
+                      e.guests,
+                      REPORT_TOTALS.find((t) => t[0] === e.status)?.[1] || e.status,
+                    ].map((text, i) => (0, JSX.jsx)("td", { children: text }, i)),
+                  },
+                  e.id,
+                ),
+              ),
+            }),
+          ],
+        }),
+        (0, JSX.jsxs)("p", {
+          className: "dte-print-foot",
+          children: ["Printed ", formatDateWithYear(toISODate()), ". Requests are listed by the date they were received."],
+        }),
+      ],
+    }),
+    document.body,
+  );
+}
+
 // PAGE: Booking requests (provider answers travellers' requests).
 function BookingRequestsPage({ params = {} }) {
   let { data, byId } = useStore(),
     [r, i] = (0, React.useState)("pending"),
     [a, o] = (0, React.useState)(""),
     [s, c] = (0, React.useState)(params.open || null),
+    [reportOpen, setReportOpen] = (0, React.useState)(false),
     l = data.bookings.filter((e) => (r === "all" || e.status === r) && (!a || e.stayId === a)),
     u = (e) =>
       data.bookings.filter((t) => (e === "all" || t.status === e) && (!a || t.stayId === a)).length,
@@ -9178,7 +9738,18 @@ function BookingRequestsPage({ params = {} }) {
       (0, JSX.jsx)(PageHeader, {
         title: "Booking requests",
         sub: "Confirm or decline stay requests from travellers.",
+        action: (0, JSX.jsxs)(Button, {
+          variant: "navy",
+          onClick: () => setReportOpen(true),
+          children: [(0, JSX.jsx)(Icon, { name: "print", size: 18 }), "Print report"],
+        }),
       }),
+      reportOpen &&
+        (0, JSX.jsx)(Modal, {
+          title: "Booking requests report",
+          onClose: () => setReportOpen(false),
+          children: (0, JSX.jsx)(BookingReportForm, { stayId: a }),
+        }),
       (0, JSX.jsxs)("div", {
         className: "mb-4 flex flex-wrap items-center gap-2",
         children: [

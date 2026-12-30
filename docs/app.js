@@ -62,6 +62,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
                    the data is protected by the Row Level Security policies in the database.
      persistSession / autoRefreshToken: stay logged in, and renew the login automatically.
    ==================================================================================== */
+// The link in a "reset password" email opens the app with extra text after the # in the address.
+// It is read here, before Supabase removes it from the address.
+window.__emailLink = {
+  reset: /[#&]type=recovery(&|$)/.test(location.hash),
+  failed: /[#&]error(_code|_description)?=/.test(location.hash),
+};
 window.__sb = supabase.createClient(
   "https://azzqxomugptiazskqith.supabase.co",
   "sb_publishable_0IJ1E8rvbgcWi2hj-T8GXw_oZkCmqi1",
@@ -446,6 +452,51 @@ var FACILITIES = [
   { id: "4x4-access", label: "4x4 needed to reach" },
 ];
 
+// SETTING: the choices in the price filter on "Places to stay" (Maloti per night).
+var PRICE_FILTERS = [
+  { id: "low", label: "Under M500", fits: (low, high) => low < 500 },
+  { id: "mid", label: "M500 – M1 000", fits: (low, high) => low <= 1000 && high >= 500 },
+  { id: "high", label: "Over M1 000", fits: (low, high) => high > 1000 },
+];
+
+// SETTING: highest price a listing may have (stops typing mistakes).
+var MAX_PRICE = 50000;
+
+// FUNCTION: writes an amount in Maloti, e.g. 1400 -> "M1 400".
+var formatMaloti = (amount) => "M" + String(amount).replace(/\B(?=(\d{3})+$)/g, "\u00a0");
+
+// FUNCTION: the price text of a stay. short = for the cards ("From M850 per night").
+function priceText(stay, short = false) {
+  let low = stay.priceMin,
+    high = stay.priceMax ?? low;
+  if (low == null) return "Ask the lodge for the price";
+  if (high === low) return `${formatMaloti(low)} per night`;
+  return short
+    ? `From ${formatMaloti(low)} per night`
+    : `${formatMaloti(low)} – ${formatMaloti(high)} per night`;
+}
+
+// FUNCTION: does the stay have rooms in the chosen price group?
+function fitsPrice(stay, filterId) {
+  if (!filterId) return true;
+  if (stay.priceMin == null) return false;
+  return PRICE_FILTERS.find((e) => e.id === filterId).fits(stay.priceMin, stay.priceMax ?? stay.priceMin);
+}
+
+// FUNCTION: checks the two price boxes of a form. Both may stay empty.
+// Gives { error } or { priceMin, priceMax } as numbers.
+function readPrices(form) {
+  let low = String(form.priceMin ?? "").trim(),
+    high = String(form.priceMax ?? "").trim();
+  if (!low && !high) return { priceMin: null, priceMax: null };
+  if (!low) return { error: "Enter the lowest price too, or leave both prices empty." };
+  if (![low, high || low].every((e) => /^\d+$/.test(e) && Number(e) >= 1 && Number(e) <= MAX_PRICE))
+    return { error: `Prices must be whole numbers from 1 to ${formatMaloti(MAX_PRICE)}, without "M".` };
+  if (Number(high || low) < Number(low))
+    return { error: "The highest price cannot be less than the lowest price." };
+  return { priceMin: Number(low), priceMax: Number(high || low) };
+}
+
 // SETTING: name used to save the test-mode database in the browser.
 var LOCAL_DB_KEY = "dte_db_v2";
 
@@ -632,9 +683,21 @@ var fail = (message) => {
 // FUNCTION: checks Supabase's answer. If there is an error, it shows it.
 var unwrap = ({ data, error }) => (error && fail(error.message), data);
 
+// DATA: true when the database has the price columns (prices.sql was run).
+var databaseHasPrices = false;
+
+// FUNCTION: the prices in the database's format. Left out while the database has no price
+// columns, so saving a place still works before prices.sql is run.
+var pricesToRow = (place) =>
+  databaseHasPrices || place.priceMin != null
+    ? { price_min: place.priceMin ?? null, price_max: place.priceMax ?? null }
+    : {};
+
 // FUNCTION: turns a place from the database into the app's format.
-var placeFromRow = (row) => ({
+var placeFromRow = (row) => ("price_min" in row && (databaseHasPrices = true), {
   id: row.id,
+  priceMin: row.price_min ?? null,
+  priceMax: row.price_max ?? null,
   kind: row.kind,
   name: row.name,
   district: row.district,
@@ -675,6 +738,7 @@ var placeToRow = (place) => ({
   osm_id: place.osmId || null,
   website: place.website || null,
   geom: `SRID=4326;POINT(${place.lng} ${place.lat})`,
+  ...pricesToRow(place),
 });
 
 // FUNCTION: turns a trip from the database into the app's format.
@@ -886,6 +950,34 @@ async function changePassword(user, currentPassword, newPassword) {
   i && fail(i.message);
   unwrap(
     await window.__sb.from("profiles").update({ must_change_password: false }).eq("id", user.id),
+  );
+}
+
+// FUNCTION: emails a link for choosing a new password.
+// The page never says if the email has an account, so nobody can use it to look for users.
+async function sendResetEmail(email) {
+  if (LOCAL_MODE) fail("Test mode cannot send emails.");
+  let { error } = await window.__sb.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+    redirectTo: window.location.origin + window.location.pathname,
+  });
+  if (!error) return;
+  if (looksOffline(error)) fail("You are offline. Connect to the internet and try again.");
+  if (error.status === 429 || /rate limit|security purposes/i.test(error.message))
+    fail("Too many reset emails were asked for. Please wait a while and try again.");
+  fail("The email could not be sent. Please try again later or contact the admin team.");
+}
+
+// FUNCTION: saves the new password after the user opened the link in the email.
+async function saveResetPassword(newPassword) {
+  let { data, error } = await window.__sb.auth.updateUser({ password: newPassword });
+  if (error)
+    fail(
+      /session/i.test(error.message)
+        ? "This link has expired or was already used. Ask for a new one."
+        : error.message,
+    );
+  unwrap(
+    await window.__sb.from("profiles").update({ must_change_password: false }).eq("id", data.user.id),
   );
 }
 
@@ -1219,9 +1311,15 @@ async function updateOwnListing(user, listing) {
     ? updateLocalDb((r) => {
         let i = r.places.find((e) => e.id === listing.id);
         (i && i.ownerId === user.id) || fail("You can only edit your own listings.");
-        Object.assign(i, n, { updatedAt: new Date().toISOString() });
+        Object.assign(i, n, {
+          priceMin: listing.priceMin,
+          priceMax: listing.priceMax,
+          updatedAt: new Date().toISOString(),
+        });
       })
-    : unwrap(await window.__sb.from("places").update(n).eq("id", listing.id));
+    : unwrap(
+        await window.__sb.from("places").update({ ...n, ...pricesToRow(listing) }).eq("id", listing.id),
+      );
 }
 
 // FUNCTION: provider adds their listing (an admin must approve it).
@@ -1667,9 +1765,10 @@ async function getRoadTimesCached(places, fetchFn = fetch) {
   let n = places.map((e) => `${e.id}:${(+e.lat).toFixed(4)},${(+e.lng).toFixed(4)}`).join("|");
   try {
     let e = JSON.parse(localStorage.getItem(OSRM_CACHE_KEY));
-    if (e && e.key === n && Date.now() - e.at < OSRM_CACHE_MAX_AGE) return e.rows;
+    if (e && e.key === n && e.rows.length && Date.now() - e.at < OSRM_CACHE_MAX_AGE) return e.rows;
   } catch {}
   let r = await getRoadTimeTable(places, fetchFn);
+  if (!r.length) return r; // an empty answer is not kept, so the app asks again next time
   try {
     localStorage.setItem(OSRM_CACHE_KEY, JSON.stringify({ key: n, at: Date.now(), rows: r }));
   } catch {}
@@ -1821,29 +1920,36 @@ var loadTravellerStore = async (session) => {
   }
 };
 
+// FUNCTION: gets the real driving times for the places. Used by visitors and travellers.
+// ready = the real times are in, failed = the road-map servers did not answer.
+function useRoadTimes(places) {
+  let [roadTimes, setRoadTimes] = (0, React.useState)({ ready: false, failed: false, version: 0 }),
+    placesKey = places ? places.map((e) => `${e.id}:${e.lat},${e.lng}`).join("|") : "";
+  (0, React.useEffect)(() => {
+    if (!placesKey) return;
+    let stopped = false;
+    getRoadTimesCached([...START_POINTS, ...places])
+      .then((rows) => {
+        if (stopped) return;
+        addOsrmTravelTimes(rows);
+        setRoadTimes((old) => ({ ready: rows.length > 0, failed: rows.length === 0, version: old.version + 1 }));
+      })
+      .catch(() => {
+        stopped || setRoadTimes((old) => ({ ...old, failed: true }));
+      });
+    return () => {
+      stopped = true;
+    };
+  }, [placesKey]);
+  return roadTimes;
+}
+
 // PART: gives all traveller screens their data and buttons' actions
 // (save place, save trip, send request, cancel request, ...).
 function TravellerStore({ session, children }) {
   let loaded = useDashboardData(session, loadTravellerStore),
     { data, run, notify } = loaded,
-    [roadTimes, setRoadTimes] = (0, React.useState)({ ready: false, version: 0 }),
-    placesKey = data ? data.places.map((e) => `${e.id}:${e.lat},${e.lng}`).join("|") : "";
-  (0, React.useEffect)(() => {
-    if (!placesKey) return;
-    let e = false;
-    return (
-      getRoadTimesCached([...START_POINTS, ...data.places])
-        .then((t) => {
-          e ||
-            (addOsrmTravelTimes(t),
-            setRoadTimes((e) => ({ ready: t.length > 0, version: e.version + 1 })));
-        })
-        .catch(() => {}),
-      () => {
-        e = true;
-      }
-    );
-  }, [placesKey]);
+    roadTimes = useRoadTimes(data?.places);
   let storeValue = (0, React.useMemo)(() => {
     if (!data) return { ...loaded, session };
     let t = Object.fromEntries(data.places.map((e) => [e.id, e]));
@@ -1916,6 +2022,7 @@ async function loadGuestData() {
 function GuestStore({ onLogin, children }) {
   let loaded = useDashboardData(GUEST_SESSION, loadGuestData);
   let { data } = loaded;
+  let roadTimes = useRoadTimes(data?.places);
   let value = (0, React.useMemo)(() => {
     let places = data?.places || [];
     let askLogin = (message) => { onLogin(message); return Promise.resolve(false); };
@@ -1924,7 +2031,7 @@ function GuestStore({ onLogin, children }) {
       byId: Object.fromEntries(places.map((place) => [place.id, place])),
       attractions: places.filter((place) => place.kind === "attraction"),
       stays: places.filter((place) => place.kind === "stay"),
-      roadTimes: { ready: false, version: 0 },
+      roadTimes,
       actions: {
         toggleSave: () => askLogin("Log in or register to save places."),
         saveTrip: () => askLogin("Log in or register to create an itinerary."),
@@ -1936,7 +2043,7 @@ function GuestStore({ onLogin, children }) {
         recordView: () => {},
       },
     };
-  }, [loaded, data, onLogin]);
+  }, [loaded, data, onLogin, roadTimes]);
   return (0, JSX.jsx)(StoreContext.Provider, { value, children });
 }
 
@@ -4002,7 +4109,7 @@ function AuthLayout({ title, text, children, onBack }) {
 }
 
 // PAGE: Log in screen (email + password).
-function LoginPage({ onLogin, onRegister, onBack, notice }) {
+function LoginPage({ onLogin, onRegister, onBack, onForgot, notice }) {
   let [r, i] = (0, React.useState)(""),
     [a, o] = (0, React.useState)(""),
     [s, c] = (0, React.useState)(false),
@@ -4097,6 +4204,12 @@ function LoginPage({ onLogin, onRegister, onBack, notice }) {
               }),
             ],
           }),
+        }),
+        (0, JSX.jsx)("button", {
+          type: "button",
+          onClick: () => onForgot(r),
+          className: "dte-forgot font-semibold text-brand hover:underline",
+          children: "Forgot password?",
         }),
         (0, JSX.jsx)(Button, {
           type: "submit",
@@ -4240,6 +4353,178 @@ function PasswordStrength({ password, avoid = [] }) {
 
 // SETTING: pattern to check an email address.
 var EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// SETTING: the look of the white box on the password pages.
+var AUTH_FORM_CLASS =
+  "flex w-full max-w-md flex-col gap-4 rounded-2xl border border-line bg-white p-6 sm:p-8";
+
+// PAGE: Forgot password (asks for the email and sends the link).
+function ForgotPasswordPage({ firstEmail = "", linkFailed = false, onBack }) {
+  let [email, setEmail] = (0, React.useState)(firstEmail),
+    [message, setMessage] = (0, React.useState)(null),
+    [busy, setBusy] = (0, React.useState)(false),
+    [sentTo, setSentTo] = (0, React.useState)("");
+  async function send(event) {
+    event.preventDefault();
+    if (!EMAIL_PATTERN.test(email.trim())) return setMessage("Enter a valid email address.");
+    setBusy(true);
+    setMessage(null);
+    try {
+      await sendResetEmail(email);
+      setSentTo(email.trim());
+    } catch (err) {
+      setMessage(err.message);
+    }
+    setBusy(false);
+  }
+  return (0, JSX.jsx)(AuthLayout, {
+    title: "Forgot your password?",
+    text: "It happens. We will email you a link to choose a new one.",
+    onBack,
+    children: sentTo
+      ? (0, JSX.jsxs)("div", {
+          className: AUTH_FORM_CLASS,
+          role: "status",
+          children: [
+            (0, JSX.jsx)("h2", {
+              className: "font-display text-2xl font-bold text-navy",
+              children: "Check your email",
+            }),
+            (0, JSX.jsxs)("p", {
+              className: "text-[15px] leading-relaxed text-muted break-words",
+              children: [
+                "If there is an account for ",
+                (0, JSX.jsx)("b", { className: "text-ink", children: sentTo }),
+                ", a link is on its way. Open it on this device to choose a new password. Look in the spam folder too.",
+              ],
+            }),
+            (0, JSX.jsx)(Button, { type: "button", size: "lg", onClick: onBack, children: "Back to log in" }),
+          ],
+        })
+      : (0, JSX.jsxs)("form", {
+          onSubmit: send,
+          noValidate: true,
+          className: AUTH_FORM_CLASS,
+          children: [
+            (0, JSX.jsx)("h2", {
+              className: "font-display text-2xl font-bold text-navy",
+              children: "Reset password",
+            }),
+            linkFailed &&
+              !message &&
+              (0, JSX.jsx)("p", {
+                role: "status",
+                className: "rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900",
+                children: "That email link has expired or was already used. You can ask for a new one here.",
+              }),
+            message &&
+              (0, JSX.jsx)("p", {
+                role: "alert",
+                className: "rounded-xl bg-red-50 px-3 py-2.5 text-sm text-red-800",
+                children: message,
+              }),
+            (0, JSX.jsx)(Field, {
+              label: "Email",
+              children: (0, JSX.jsx)("input", {
+                type: "email",
+                autoComplete: "email",
+                className: INPUT_CLASS,
+                value: email,
+                onChange: (e) => setEmail(e.target.value),
+                placeholder: "you@example.com",
+              }),
+            }),
+            (0, JSX.jsx)(Button, {
+              type: "submit",
+              size: "lg",
+              disabled: busy,
+              children: busy ? "Sending…" : "Send reset link",
+            }),
+          ],
+        }),
+  });
+}
+
+// PAGE: New password (opens from the link in the email).
+function NewPasswordPage({ session, onDone, onBack }) {
+  let [form, setForm] = (0, React.useState)({ next: "", confirm: "" }),
+    [message, setMessage] = (0, React.useState)(null),
+    [busy, setBusy] = (0, React.useState)(false),
+    avoid = [session.email.split("@")[0]],
+    change = (key) => (e) => setForm((old) => ({ ...old, [key]: e.target.value }));
+  async function save(event) {
+    event.preventDefault();
+    if (!checkPassword(form.next, avoid).all)
+      return setMessage("The new password does not meet all the requirements.");
+    if (form.next !== form.confirm) return setMessage("The two passwords do not match.");
+    setBusy(true);
+    setMessage(null);
+    try {
+      await saveResetPassword(form.next);
+      onDone();
+    } catch (err) {
+      setMessage(err.message);
+      setBusy(false);
+    }
+  }
+  return (0, JSX.jsx)(AuthLayout, {
+    title: "Choose a new password",
+    text: "After this you go straight to your dashboard.",
+    onBack,
+    children: (0, JSX.jsxs)("form", {
+      onSubmit: save,
+      noValidate: true,
+      className: AUTH_FORM_CLASS,
+      children: [
+        (0, JSX.jsxs)("div", {
+          children: [
+            (0, JSX.jsx)("h2", {
+              className: "font-display text-2xl font-bold text-navy",
+              children: "New password",
+            }),
+            (0, JSX.jsxs)("p", {
+              className: "mt-1 text-[15px] text-muted break-words",
+              children: ["For ", session.email],
+            }),
+          ],
+        }),
+        message &&
+          (0, JSX.jsx)("p", {
+            role: "alert",
+            className: "rounded-xl bg-red-50 px-3 py-2.5 text-sm text-red-800",
+            children: message,
+          }),
+        (0, JSX.jsx)(Field, {
+          label: "New password",
+          children: (0, JSX.jsx)("input", {
+            type: "password",
+            autoComplete: "new-password",
+            className: INPUT_CLASS,
+            value: form.next,
+            onChange: change("next"),
+          }),
+        }),
+        (0, JSX.jsx)(PasswordStrength, { password: form.next, avoid }),
+        (0, JSX.jsx)(Field, {
+          label: "Confirm new password",
+          children: (0, JSX.jsx)("input", {
+            type: "password",
+            autoComplete: "new-password",
+            className: INPUT_CLASS,
+            value: form.confirm,
+            onChange: change("confirm"),
+          }),
+        }),
+        (0, JSX.jsx)(Button, {
+          type: "submit",
+          size: "lg",
+          disabled: busy,
+          children: busy ? "Saving…" : "Save new password",
+        }),
+      ],
+    }),
+  });
+}
 
 // PAGE: Register screen (create a traveller account).
 function RegisterPage({ onLogin, onBack, onGoLogin }) {
@@ -5717,7 +6002,7 @@ function StaysPage(props) {
 
 // PART: place details (photos, info, nearby stays, buttons).
 function PlaceDetails({ place, onSelect }) {
-  let { stays, attractions, data, actions, askLogin } = useStore(),
+  let { stays, attractions, data, actions, askLogin, roadTimes } = useStore(),
     [o, s] = (0, React.useState)(false);
   (0, React.useEffect)(() => {
     place.kind === "stay" && actions.recordView(place.id);
@@ -5754,6 +6039,18 @@ function PlaceDetails({ place, onSelect }) {
           (0, JSX.jsx)(SaveButton, { placeId: place.id }),
         ],
       }),
+      c &&
+        (0, JSX.jsxs)("div", {
+          className: "rounded-xl bg-mint px-3 py-2.5",
+          children: [
+            (0, JSX.jsx)("p", { className: "font-semibold text-ink", children: priceText(place) }),
+            place.priceMin != null &&
+              (0, JSX.jsx)("p", {
+                className: "text-[13px] text-muted",
+                children: "The lodge confirms the final price.",
+              }),
+          ],
+        }),
       (0, JSX.jsx)("p", {
         className: "text-[15px] leading-relaxed text-muted",
         children: place.description,
@@ -5890,7 +6187,11 @@ function PlaceDetails({ place, onSelect }) {
           l.some((e) => e.estimated) &&
             (0, JSX.jsx)("p", {
               className: "mt-2 text-xs text-muted",
-              children: "≈ estimated, because the routing server could not be reached.",
+              children: roadTimes?.failed
+                ? "≈ estimated, because the routing server could not be reached."
+                : roadTimes?.ready
+                  ? "≈ estimated, because no road route was found."
+                  : "≈ estimated. Getting the real road times…",
             }),
         ],
       }),
@@ -5915,6 +6216,9 @@ function ExplorePage({ params = {}, kind = "attraction" }) {
     [d, f] = (0, React.useState)(""),
     [p, m] = (0, React.useState)(!!params.saved),
     [h, g] = (0, React.useState)(null),
+    [price, setPrice] = (0, React.useState)(""),
+    // The price filter appears once at least one stay has a price.
+    showPrices = a === "stay" && stays.some((e) => e.priceMin != null),
     v = (0, React.useMemo)(() => {
       let e = a === "attraction" ? attractions : stays,
         n = s.trim().toLowerCase();
@@ -5922,10 +6226,11 @@ function ExplorePage({ params = {}, kind = "attraction" }) {
         (e) =>
           (!l || e.district === l) &&
           (!d || e.category === d) &&
+          (!showPrices || fitsPrice(e, price)) &&
           (!p || data.saved.includes(e.id)) &&
           (!n || `${e.name} ${e.district} ${e.description}`.toLowerCase().includes(n)),
       );
-    }, [a, s, l, d, p, attractions, stays, data.saved]),
+    }, [a, s, l, d, p, price, showPrices, attractions, stays, data.saved]),
     x = h ? byId[h] : null;
   return (0, JSX.jsxs)("div", {
     children: [
@@ -5984,7 +6289,21 @@ function ExplorePage({ params = {}, kind = "attraction" }) {
                   ).map((e) => (0, JSX.jsx)("option", { value: e.id, children: e.label }, e.id)),
                 ],
               }),
-              (0, JSX.jsxs)("label", {
+              showPrices &&
+                (0, JSX.jsxs)("select", {
+                  "aria-label": "Price per night",
+                  className: INPUT_CLASS,
+                  value: price,
+                  onChange: (e) => setPrice(e.target.value),
+                  children: [
+                    (0, JSX.jsx)("option", { value: "", children: "Any price" }),
+                    PRICE_FILTERS.map((e) =>
+                      (0, JSX.jsx)("option", { value: e.id, children: e.label }, e.id),
+                    ),
+                  ],
+                }),
+              // Visitors cannot save places, so they do not get this tick box.
+              !askLogin && (0, JSX.jsxs)("label", {
                 className: "dte-saved-toggle",
                 children: [
                   (0, JSX.jsx)("input", {
@@ -6002,7 +6321,12 @@ function ExplorePage({ params = {}, kind = "attraction" }) {
       }),
       (0, JSX.jsxs)("p", {
         className: "mb-3 text-sm text-muted",
-        children: [v.length, " result", v.length === 1 ? "" : "s"],
+        children: [
+          v.length,
+          " result",
+          v.length === 1 ? "" : "s",
+          showPrices && price ? " · places without a price are not shown" : "",
+        ],
       }),
       v.length === 0
         ? (0, JSX.jsx)(EmptyState, {
@@ -6056,6 +6380,14 @@ function ExplorePage({ params = {}, kind = "attraction" }) {
                           className: "line-clamp-2 flex-1 text-sm text-muted",
                           children: e.description,
                         }),
+                        e.kind === "stay" &&
+                          (0, JSX.jsx)("p", {
+                            className:
+                              e.priceMin == null
+                                ? "text-sm text-muted"
+                                : "text-[15px] font-semibold text-ink",
+                            children: priceText(e, true),
+                          }),
                         (0, JSX.jsxs)("div", {
                           className: "flex gap-2 pt-1",
                           children: [
@@ -6531,6 +6863,96 @@ function makePinIcon(place, selected) {
   });
 }
 
+// SETTING: pins closer than this on the screen (in pixels) become one group.
+var CLUSTER_DISTANCE = 40;
+
+// SETTING: from this zoom on, every pin is shown on its own.
+var CLUSTER_MAX_ZOOM = 15;
+
+// FUNCTION: puts pins that would cover each other into groups.
+// Takes the first free pin and adds every free pin near it, then goes to the next one.
+// "toPoint" turns a pin into its x and y on the screen. A group of one is a normal pin.
+function groupPins(markers, toPoint, distance = CLUSTER_DISTANCE) {
+  let free = markers.map((marker) => ({ marker, point: toPoint(marker) })),
+    groups = [];
+  while (free.length) {
+    let first = free[0],
+      near = (e) => Math.hypot(e.point.x - first.point.x, e.point.y - first.point.y) < distance;
+    groups.push(free.filter(near).map((e) => e.marker));
+    free = free.filter((e) => !near(e));
+  }
+  return groups;
+}
+
+// FUNCTION: makes the round group icon with the number of places in it.
+// Blue = attractions, green = stays, blue with a green ring = both.
+function makeClusterIcon(group) {
+  let stays = group.filter((e) => e.kind === "stay").length,
+    look = stays === 0 ? "" : stays === group.length ? " is-stay" : " is-mixed";
+  return Leaflet.default.divIcon({
+    html: `<span class="dte-cluster${look}">${group.length}</span>`,
+    className: "dte-cluster-box",
+    iconSize: [44, 44],
+    iconAnchor: [22, 22],
+    tooltipAnchor: [0, -22],
+  });
+}
+
+// PART: the pins of the Map page. Pins that cover each other are shown as one group
+// with a number. Pressing the group zooms in until its places come apart.
+function ClusteredPins({ markers, selectedId, drawPin }) {
+  let map = useMap(),
+    [zoom, setZoom] = (0, React.useState)(() => map.getZoom());
+  (0, React.useEffect)(() => {
+    let update = () => setZoom(map.getZoom());
+    map.on("zoomend", update);
+    return () => {
+      map.off("zoomend", update);
+    };
+  }, [map]);
+  let groups = (0, React.useMemo)(() => {
+    if (zoom >= CLUSTER_MAX_ZOOM) return markers.map((e) => [e]);
+    // The chosen place always keeps its own pin.
+    let chosen = markers.filter((e) => e.id === selectedId),
+      others = markers.filter((e) => e.id !== selectedId);
+    return [...chosen.map((e) => [e]), ...groupPins(others, (e) => map.project([e.lat, e.lng], zoom))];
+  }, [map, markers, selectedId, zoom]);
+  return groups.map((group) => {
+    if (group.length === 1) return drawPin(group[0]);
+    let names = group.map((e) => e.name),
+      middle = (key) => group.reduce((sum, e) => sum + e[key], 0) / group.length;
+    return (0, JSX.jsx)(
+      Marker,
+      {
+        position: [middle("lat"), middle("lng")],
+        icon: makeClusterIcon(group),
+        riseOnHover: true,
+        keyboard: true,
+        title: `${group.length} places: ${names.join(", ")}`,
+        eventHandlers: {
+          click: () => {
+            map.fitBounds(
+              group.map((e) => [e.lat, e.lng]),
+              { padding: [70, 70], maxZoom: CLUSTER_MAX_ZOOM },
+            );
+          },
+        },
+        children: (0, JSX.jsxs)(Tooltip, {
+          direction: "top",
+          className: "dte-tip",
+          children: [
+            (0, JSX.jsxs)("b", { children: [group.length, " places here"] }),
+            names.slice(0, 5).map((name) => (0, JSX.jsx)("span", { children: name }, name)),
+            names.length > 5 &&
+              (0, JSX.jsxs)("span", { children: ["and ", names.length - 5, " more"] }),
+          ],
+        }),
+      },
+      group.map((e) => e.id).join("|"),
+    );
+  });
+}
+
 // PART: zooms the map to show all points.
 function FitMapToPoints({ points }) {
   let t = useMap();
@@ -6603,8 +7025,42 @@ function MapView({
   onClosePanel,
   // Tells the page when full screen is turned on or off.
   onFullChange,
+  // true = put pins that cover each other into groups (Map page only, not on trip maps).
+  cluster = false,
 }) {
-  let s = markers.find((e) => e.id === selectedId),
+  // Draws one pin with its name label.
+  let drawPin = (e) =>
+      (0, JSX.jsx)(
+        Marker,
+        {
+          position: [e.lat, e.lng],
+          icon: makePinIcon(e, e.id === selectedId),
+          // Numbered trip stops are drawn above lodge pins.
+          zIndexOffset: e.id === selectedId ? 1e3 : e.label ? 500 : 0,
+          riseOnHover: true,
+          eventHandlers: { click: () => onSelect?.(e.id) },
+          keyboard: true,
+          title: e.name,
+          alt: e.name,
+          children: (0, JSX.jsxs)(Tooltip, {
+            direction: "top",
+            className: "dte-tip",
+            children: [
+              (0, JSX.jsx)("b", { children: e.name }),
+              e.district &&
+                (0, JSX.jsxs)("span", {
+                  children: [
+                    e.kind === "stay" ? e.category : categoryLabel(e.category),
+                    " · ",
+                    e.district,
+                  ],
+                }),
+            ],
+          }),
+        },
+        `${e.id}-${e.label || ""}`,
+      ),
+    s = markers.find((e) => e.id === selectedId),
     c = (0, React.useRef)(null),
     l = (0, React.useRef)(null),
     [u, d] = (0, React.useState)(false),
@@ -6701,38 +7157,9 @@ function MapView({
                 },
                 routeOnRoads ? "road" : "straight",
               ),
-            markers.map((e) =>
-              (0, JSX.jsx)(
-                Marker,
-                {
-                  position: [e.lat, e.lng],
-                  icon: makePinIcon(e, e.id === selectedId),
-                  // Numbered trip stops are drawn above lodge pins.
-                  zIndexOffset: e.id === selectedId ? 1e3 : e.label ? 500 : 0,
-                  riseOnHover: true,
-                  eventHandlers: { click: () => onSelect?.(e.id) },
-                  keyboard: true,
-                  title: e.name,
-                  alt: e.name,
-                  children: (0, JSX.jsxs)(Tooltip, {
-                    direction: "top",
-                    className: "dte-tip",
-                    children: [
-                      (0, JSX.jsx)("b", { children: e.name }),
-                      e.district &&
-                        (0, JSX.jsxs)("span", {
-                          children: [
-                            e.kind === "stay" ? e.category : categoryLabel(e.category),
-                            " · ",
-                            e.district,
-                          ],
-                        }),
-                    ],
-                  }),
-                },
-                `${e.id}-${e.label || ""}`,
-              ),
-            ),
+            cluster
+              ? (0, JSX.jsx)(ClusteredPins, { markers, selectedId, drawPin })
+              : markers.map(drawPin),
           ],
         }),
         (0, JSX.jsxs)("div", {
@@ -6829,7 +7256,7 @@ function MapView({
 
 // PAGE: Map (all places on the map, with filters).
 function MapPage() {
-  let { data, byId, attractions, stays } = useStore(),
+  let { data, byId, attractions, stays, askLogin } = useStore(),
     [i, a] = (0, React.useState)({ attraction: true, stay: true, saved: false }),
     [o, s] = (0, React.useState)(""),
     [c, l] = (0, React.useState)(null),
@@ -6895,7 +7322,8 @@ function MapPage() {
                       "Places to stay",
                     ],
                   }),
-                  (0, JSX.jsxs)("label", {
+                  // Visitors cannot save places, so they do not get this tick box.
+                  !askLogin && (0, JSX.jsxs)("label", {
                     className: "flex items-center gap-2",
                     children: [
                       (0, JSX.jsx)("input", {
@@ -6921,6 +7349,7 @@ function MapPage() {
               }),
               (0, JSX.jsx)(MapView, {
                 markers: u,
+                cluster: true,
                 selectedId: c,
                 onSelect: pickPin,
                 panel: d && (0, JSX.jsx)(PlaceDetails, { place: d, onSelect: (e) => l(e.id) }),
@@ -10098,6 +10527,36 @@ function FacilitiesPicker({ value, onChange }) {
   });
 }
 
+// PART: the two price boxes (lowest and highest price per night).
+function PriceFields({ value, onChange }) {
+  let box = (key, label, example) =>
+    (0, JSX.jsx)(Field, {
+      label,
+      children: (0, JSX.jsx)("input", {
+        className: INPUT_CLASS,
+        inputMode: "numeric",
+        value: value[key] ?? "",
+        onChange: (e) => onChange({ [key]: e.target.value }),
+        placeholder: example,
+      }),
+    });
+  return (0, JSX.jsxs)("div", {
+    children: [
+      (0, JSX.jsxs)("div", {
+        className: "grid gap-3 sm:grid-cols-2",
+        children: [
+          box("priceMin", "Lowest price per night (M)", "e.g. 850"),
+          box("priceMax", "Highest price per night (M)", "e.g. 1400"),
+        ],
+      }),
+      (0, JSX.jsx)("p", {
+        className: "mt-1.5 text-[13px] text-muted",
+        children: "Leave both empty if you do not know. Travellers then see \"Ask the lodge for the price\".",
+      }),
+    ],
+  });
+}
+
 // PART: form to edit a listing.
 function EditListingForm({ stay, onDone }) {
   let { actions } = useStore(),
@@ -10107,6 +10566,8 @@ function EditListingForm({ stay, onDone }) {
       description: stay.description || "",
       facilities: stay.facilities || [],
       photos: stay.photos || [],
+      priceMin: stay.priceMin,
+      priceMax: stay.priceMax,
     }),
     [a, o] = (0, React.useState)(null);
   return (0, JSX.jsxs)("form", {
@@ -10115,12 +10576,15 @@ function EditListingForm({ stay, onDone }) {
         return o("Please write a description of at least 20 characters.");
       if (r.phone && r.phone.replace(/\D/g, "").length < 8)
         return o("Please enter a valid phone number.");
+      let prices = readPrices(r);
+      if (prices.error) return o(prices.error);
       o(null);
       (await actions.updateStay({
         id: stay.id,
         ...r,
         description: r.description.trim(),
         phone: r.phone.trim(),
+        ...prices,
       })) && onDone();
     },
     noValidate: true,
@@ -10173,6 +10637,10 @@ function EditListingForm({ stay, onDone }) {
           onChange: (e) => i({ ...r, description: e.target.value }),
         }),
       }),
+      (0, JSX.jsx)(PriceFields, {
+        value: r,
+        onChange: (e) => i((t) => ({ ...t, ...e })),
+      }),
       (0, JSX.jsx)(FacilitiesPicker, {
         value: r.facilities,
         onChange: (e) => i({ ...r, facilities: e }),
@@ -10197,6 +10665,8 @@ function AddListingForm({ onDone }) {
       description: "",
       facilities: [],
       photos: [],
+      priceMin: null,
+      priceMax: null,
       loc: null,
     }),
     [a, o] = (0, React.useState)(null),
@@ -10220,6 +10690,8 @@ function AddListingForm({ onDone }) {
         i)
       )
         return o(i);
+      let prices = readPrices(r);
+      if (prices.error) return o(prices.error);
       o(null);
       (await actions.submitStay({
         name: r.name.trim(),
@@ -10229,6 +10701,7 @@ function AddListingForm({ onDone }) {
         description: r.description.trim(),
         facilities: r.facilities,
         photos: r.photos,
+        ...prices,
         lat: r.loc.lat,
         lng: r.loc.lng,
       })) && onDone();
@@ -10298,6 +10771,10 @@ function AddListingForm({ onDone }) {
           value: r.description,
           onChange: s("description"),
         }),
+      }),
+      (0, JSX.jsx)(PriceFields, {
+        value: r,
+        onChange: (e) => i((t) => ({ ...t, ...e })),
       }),
       (0, JSX.jsx)(FacilitiesPicker, {
         value: r.facilities,
@@ -10372,6 +10849,10 @@ function MyListingsPage({ params = {} }) {
                     (0, JSX.jsx)("h3", {
                       className: "font-display text-lg font-bold",
                       children: e.name,
+                    }),
+                    (0, JSX.jsx)("p", {
+                      className: "text-sm font-semibold text-ink",
+                      children: e.priceMin == null ? "No price added yet" : priceText(e),
                     }),
                     (0, JSX.jsx)("p", {
                       className: "line-clamp-3 text-sm text-muted",
@@ -11566,6 +12047,8 @@ function PlaceEditor({ place, onDone }) {
         n)
       )
         return c(n);
+      let prices = a.kind === "stay" ? readPrices(a) : { priceMin: null, priceMax: null };
+      if (prices.error) return c(prices.error);
       c(null);
       let { loc, ...o } = a,
         s = {
@@ -11576,6 +12059,7 @@ function PlaceEditor({ place, onDone }) {
           lng: loc.lng,
           visitMin: a.kind === "attraction" ? Number(a.visitMin) : null,
           ownerId: (a.kind === "stay" && a.ownerId) || null,
+          ...prices,
         };
       (await actions.savePlace(s)) && onDone();
     },
@@ -11717,6 +12201,8 @@ function PlaceEditor({ place, onDone }) {
               ],
             }),
           }),
+      a.kind === "stay" &&
+        (0, JSX.jsx)(PriceFields, { value: a, onChange: (e) => o((t) => ({ ...t, ...e })) }),
       (0, JSX.jsx)(PhotoUploader, {
         value: a.photos || [],
         onChange: (e) => o((t) => ({ ...t, photos: e })),
@@ -12399,12 +12885,19 @@ function AdminDashboard({ onLogout }) {
 // or the public Traveller dashboard with optional account access.
 function App() {
   let [session, setSession] = (0, React.useState)(undefined),
-    [view, setView] = (0, React.useState)("home"),
-    [loginNotice, setLoginNotice] = (0, React.useState)("");
+    // An email link that no longer works opens the "Forgot password" page.
+    [view, setView] = (0, React.useState)(window.__emailLink.failed ? "forgot" : "home"),
+    [loginNotice, setLoginNotice] = (0, React.useState)(""),
+    [forgotEmail, setForgotEmail] = (0, React.useState)(""),
+    // true = the app was opened with the link in a "reset password" email.
+    [resetting, setResetting] = (0, React.useState)(window.__emailLink.reset);
   (0, React.useEffect)(() => {
     getCurrentSession()
       .then((current) => setSession(current || GUEST_SESSION))
       .catch(() => setSession(GUEST_SESSION));
+    // Takes the error text of a broken email link out of the address.
+    if (window.__emailLink.failed)
+      try { window.history.replaceState(null, "", window.location.pathname); } catch {}
   }, []);
   // Opens the Log in page. "message" tells the visitor why they were sent there.
   let openLogin = (0, React.useCallback)((message = "") => {
@@ -12415,15 +12908,19 @@ function App() {
   let handleLogout = async () => {
     await logOut();
     try { window.history.replaceState(null, "", window.location.pathname); } catch {}
+    setResetting(false);
     setView("home");
     setSession(GUEST_SESSION);
   };
   if (session === undefined) return (0, JSX.jsx)("div", { className: "flex min-h-screen items-center justify-center text-muted", children: "Loading…" });
   if (session.isGuest) {
-    if (view === "login") return (0, JSX.jsx)(LoginPage, { notice: loginNotice, onLogin: setSession, onBack: () => setView("home"), onRegister: () => setView("register") });
+    if (view === "login") return (0, JSX.jsx)(LoginPage, { notice: loginNotice, onLogin: setSession, onBack: () => setView("home"), onRegister: () => setView("register"), onForgot: (email) => { window.__emailLink.failed = false; setForgotEmail(email); setView("forgot"); } });
+    if (view === "forgot") return (0, JSX.jsx)(ForgotPasswordPage, { firstEmail: forgotEmail, linkFailed: window.__emailLink.failed, onBack: () => openLogin() });
     if (view === "register") return (0, JSX.jsx)(RegisterPage, { onLogin: setSession, onBack: () => setView("home"), onGoLogin: () => openLogin() });
     return (0, JSX.jsx)(GuestBrowse, { onLogin: openLogin, onRegister: () => setView("register") });
   }
+  if (resetting)
+    return (0, JSX.jsx)(NewPasswordPage, { session, onBack: handleLogout, onDone: () => setResetting(false) });
   return session.role === "admin"
     ? (0, JSX.jsx)(AdminStore, { session, children: (0, JSX.jsx)(AdminDashboard, { onLogout: handleLogout }) }, session.id)
     : session.role === "provider"

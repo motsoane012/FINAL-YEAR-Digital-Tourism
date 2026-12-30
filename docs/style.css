@@ -376,7 +376,15 @@ button.w-10 {
 }
 @media (width>=40rem) {
   .dte-filter-row {
-    grid-template-columns: 2fr 1fr 1fr auto;
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .dte-filter-row > label:first-child {
+    flex: 2 1 220px;
+  }
+  .dte-filter-row > select {
+    flex: 1 1 150px;
+    width: auto;
   }
 }
 .dte-saved-toggle {
@@ -3836,4 +3844,47 @@ body.dte-map-full .z-\[2000\] {
   .dte-fs-hint {
     display: none !important;
   }
+}
+
+/* ---- Log in page: "Forgot password?" ---- */
+.dte-forgot {
+  align-self: flex-end;
+  min-height: 44px;
+  margin-top: -0.75rem;
+  font-size: 15px;
+}
+
+/* ---- Map page: pins that cover each other are one group with a number ----
+   Blue = attractions, green = stays, blue with a green ring = both. */
+.dte-cluster-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+}
+.dte-cluster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: var(--color-navy);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 700;
+  transition: transform 0.12s;
+}
+.dte-cluster.is-stay {
+  background: var(--color-brand);
+}
+.dte-cluster.is-mixed {
+  box-shadow: 0 0 0 4px var(--color-brand), 0 2px 8px 3px rgba(0, 0, 0, 0.35);
+}
+.dte-cluster-box:hover .dte-cluster {
+  transform: scale(1.08);
 }
